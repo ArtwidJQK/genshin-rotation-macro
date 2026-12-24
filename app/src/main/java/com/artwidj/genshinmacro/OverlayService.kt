@@ -116,7 +116,7 @@ class OverlayService : Service() {
         try {
             windowManager.addView(view, params)
             overlayView = view
-            if (!collapsed) isRunning = true
+            isRunning = true
             view.alpha = 0f
             view.scaleX = if (collapsed) 0.94f else 0.97f
             view.scaleY = if (collapsed) 0.94f else 0.97f
