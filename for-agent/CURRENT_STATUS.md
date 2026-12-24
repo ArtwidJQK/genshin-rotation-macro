@@ -12,7 +12,7 @@ Build a local-first Android touch-rotation app with hybrid automatic execution a
 
 ## Verified repository state
 
-The following files were added to the default branch during the initial bootstrap:
+The root README now links directly to this handoff folder. The following files were added to the default branch during the initial bootstrap:
 - Root Gradle project configuration and app module configuration.
 - Minimal Android manifest.
 - Minimal Jetpack Compose MainActivity placeholder.
