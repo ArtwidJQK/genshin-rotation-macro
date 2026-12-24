@@ -306,6 +306,14 @@ class DefaultExecutionCoordinator(
             return@withLock true
         }
 
+        _state.value = current.copy(
+            currentStepIndex = nextStepIndex,
+            currentStepLabel = rotation.steps[nextStepIndex].label,
+            subPhase = StepSubPhase.NONE,
+            skippedSteps = skippedSteps,
+            statusMessage = "Đang bỏ qua sang bước #${nextStepIndex + 1}."
+        )
+
         val runId = activeRunId
         activeJob = launchExecutionLoop(runId, rotation, viewport)
         true

@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -154,13 +155,24 @@ class OverlayService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val emergencyAction = Notification.Action.Builder(
+            Icon.createWithResource(this, android.R.drawable.ic_media_pause),
+            "Dừng chuỗi",
+            emergencyPendingIntent
+        ).build()
+        val stopAction = Notification.Action.Builder(
+            Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
+            "Tắt bảng nổi",
+            stopPendingIntent
+        ).build()
+
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("Rotation Macro · Bảng nổi")
             .setContentText("Bảng điều khiển đang hoạt động. Chạm Dừng để ngừng ngay.")
             .setOngoing(true)
-            .addAction(android.R.drawable.ic_media_pause, "Dừng chuỗi", emergencyPendingIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Tắt bảng nổi", stopPendingIntent)
+            .addAction(emergencyAction)
+            .addAction(stopAction)
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
