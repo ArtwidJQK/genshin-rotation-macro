@@ -28,7 +28,7 @@ P1 implementation note:
 - The overlay service uses Android's `specialUse` foreground-service type on API 34+ because the overlay must remain available after the Activity leaves the foreground. The subtype is explicitly documented in the manifest. Play distribution would require separate foreground-service policy review.
 
 ## Build and test workflow
-- [x] Keep push-triggered Gradle compilation validation on main
+- [x] Keep push-triggered Gradle compilation validation for Android source/build/workflow changes on main; skip docs-only pushes
 - [x] Make downloadable APK upload opt-in through manual workflow dispatch
 - [x] Give each manual batch artifact a unique run-number-based name and 30-day retention
 - [ ] Validate both push-validation and manual-dispatch behavior after the workflow change
