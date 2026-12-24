@@ -1,3 +1,11 @@
+## 2026-12-24 — P1 full-window blur regression fixed in source
+
+- User reports all six P1 interaction checks passed on vivo X200s, including touch pass-through.
+- Investigated the reported heavy blur behind the overlay. Source inspection confirmed `FLAG_BLUR_BEHIND` and `setBlurBehindRadius(dp(22))` were requesting blur behind the entire application-overlay window rather than only the visible panel/bubble surface.
+- Removed blur-behind and the OEM retry branch. Kept the translucent gradient glass surface and all interaction/window flags unchanged.
+- Commit: `7c13e09e9d2723ce90f3522213ff0b2c61823814`.
+- Build validation and device retest of the corrected APK are pending; P1 remains open until both pass.
+
 ## 2026-12-24 — Dark Liquid Glass UI/UX redesign committed (validation pending)
 
 - Replaced the light dashboard with a dark-first Liquid Glass-inspired Compose design, ambient navy/cyan lighting, translucent surfaces, fine specular borders and a single cyan/teal accent.
