@@ -7,7 +7,7 @@
 - [x] Confirm successful cloud build and downloadable APK artifact
 - [x] User installs and opens APK on vivo X200s
 
-## P1 — App shell and floating overlay
+## P1 — App shell and floating overlay\n- [x] Vietnamese home-screen FE refresh committed (build/device validation pending)\n- [x] Permission-missing primary action remains actionable and opens overlay settings\n- [x] Glass-inspired panel and enlarged 76dp floating bubble source implementation\n- [x] Drag from non-interactive panel areas while preserving button interaction\n- [ ] Verify refreshed FE/UI and drag behavior on vivo X200s
 - [x] Main screen explains the overlay permission and current feature boundary
 - [x] Request overlay permission through Android Settings after explicit user action
 - [x] Foreground service hosts a user-requested overlay
