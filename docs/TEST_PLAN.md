@@ -2,7 +2,7 @@
 
 ## Build and distribution procedure
 
-- Push validation: pushes to main run Gradle compilation validation. These runs intentionally do not upload downloadable APK artifacts.
+- Push validation: changes to Android source/build files or the workflow on main run Gradle compilation validation. Documentation-only changes do not trigger a build. Push runs intentionally do not upload downloadable APK artifacts.
 - Device-test batch: open Actions → Android Build → Run workflow on main. Wait for conclusion SUCCESS, then download the artifact named genshin-rotation-macro-test-batch-run-<run number>. Retention is 30 days.
 - Use one manually dispatched APK for a consolidated device-test session. Record the workflow run URL, run number, commit SHA and artifact name with the results.
 - Report PASS / FAIL / NOT TESTED for each applicable checklist item, with a short observation for each failure.
