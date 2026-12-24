@@ -3,7 +3,7 @@
 **Last updated:** 2026-12-24  
 **Repository:** https://github.com/ArtwidJQK/genshin-rotation-macro  
 **Current milestone:** P1 — App Shell & Floating Overlay  
-**Overall status:** P0 COMPLETE / P1 CORE DEVICE CHECKS PASS; PERMISSION-REVOCATION AND LANDSCAPE CHECKS OPEN
+**Overall status:** P0 COMPLETE / P1 CORE INTERACTIONS AND PERMISSION LIFECYCLE USER-REPORTED PASS; LANDSCAPE ACCEPTANCE OPEN
 
 ## Current verified state
 
@@ -29,19 +29,19 @@ User-reported device PASS on vivo X200s:
 5. Close and notification Stop both stop the service.
 6. Touches outside the overlay pass through to the underlying app.
 7. The blur-removal build no longer causes the previously reported broad background blur; user confirmed it is visually acceptable.
+8. Overlay permission revocation/recovery test was reported as okay with no issue.
 
 Build evidence:
 - Android Build #42, run ID `51614500413`, completed SUCCESS for blur-removal commit `7c13e09e9d2723ce90f3522213ff0b2c61823814`.
 - This is push-triggered build validation, not evidence of a manual APK artifact upload.
-- The user's device observations are user-reported, not independently instrumented.
+- Device observations are user-reported, not independently instrumented.
 
 ### P1 — remaining device acceptance
 
-Only these P1 device checks remain open:
-- Revoke overlay permission while the service/panel is active; confirm the overlay disappears or is safely stopped, the app does not crash, and the dashboard reflects permission loss correctly. Re-grant permission and confirm the overlay can be started again.
-- Test portrait and landscape orientation; confirm the dashboard and floating controls remain visible, correctly positioned, usable and do not overlap critical system UI. Return to portrait and confirm normal behavior.
+Only this P1 device check remains open:
+- Test portrait and landscape orientation; confirm dashboard and floating controls remain visible, correctly positioned, usable and do not overlap critical system UI. Return to portrait and confirm normal behavior.
 
-Do not mark P1 complete until these two checks are reported PASS or a concrete defect is documented and fixed.
+Do not mark P1 complete until the orientation check is reported PASS or a concrete defect is documented and fixed.
 
 ## Blur regression decision
 
@@ -70,4 +70,4 @@ The product remains local-first. Do not inspect game content or internals, read 
 
 ## Next action
 
-Complete the two remaining P1 device checks: overlay permission revocation/re-grant lifecycle, then landscape orientation. Record results before changing milestone status.
+Complete the remaining P1 portrait/landscape device check. Record results before changing milestone status.
