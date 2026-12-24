@@ -26,10 +26,10 @@
 - [x] User reports Close and notification Stop pass
 - [x] User reports touch pass-through pass
 - [x] User confirms broad background blur is resolved on the tested build
-- [ ] Verify overlay permission revocation while active, safe service/UI behavior, then re-grant and restart
+- [x] User reports overlay permission revocation/recovery test completed without issue
 - [ ] Verify portrait/landscape layout and overlay positioning on vivo X200s
 
-**P1 exit rule:** Do not start P2 until both remaining device checks pass, or defects are fixed and retested.
+**P1 exit rule:** Do not start P2 until the remaining orientation check passes, or any discovered defect is fixed and retested.
 
 Implementation note: the service uses Android's `specialUse` foreground-service type on API 34+ with a documented subtype. Play distribution requires a separate policy review.
 
