@@ -2,8 +2,8 @@
 
 **Last updated:** 2026-12-24  
 **Repository:** https://github.com/ArtwidJQK/genshin-rotation-macro  
-**Current milestone:** P1 — App Shell & Floating Overlay  
-**Overall status:** P0 COMPLETE / P1 CORE INTERACTIONS AND PERMISSION LIFECYCLE USER-REPORTED PASS; LANDSCAPE ACCEPTANCE OPEN
+**Current milestone:** P1 COMPLETE — App Shell & Floating Overlay  
+**Overall status:** P0 COMPLETE / P1 COMPLETE (USER-REPORTED DEVICE ACCEPTANCE PASS)
 
 ## Current verified state
 
@@ -58,7 +58,7 @@ Do not mark P1 complete until the orientation check is reported PASS or a concre
 
 ## Capability boundary
 
-P1 contains no AccessibilityService, TAP/HOLD dispatcher, macro execution, rotation editor or game integration. Do not begin P2 until P1 acceptance is complete.
+P1 contains no AccessibilityService, TAP/HOLD dispatcher, macro execution, rotation editor or game integration. P1 is complete. P2 has not started; design/specification and explicit user approval are required before implementation.
 
 The product remains local-first. Do not inspect game content or internals, read process memory, inject code or modify game files. Do not claim the tool is safe, undetectable or permitted by HoYoverse; game use may carry account-enforcement risk.
 
@@ -70,4 +70,4 @@ The product remains local-first. Do not inspect game content or internals, read 
 
 ## Next action
 
-Complete the remaining P1 portrait/landscape device check. Record results before changing milestone status.
+P1 is closed. Next: prepare the P2 Gesture Test Harness design and acceptance criteria for user review. Do not implement P2 until the user explicitly approves its scope.
