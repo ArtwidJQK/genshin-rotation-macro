@@ -1,4 +1,24 @@
-## 2026-12-24 — Vietnamese FE/UI refresh implemented in source (validation pending)\n\n- Rebuilt the Compose home screen with Vietnamese copy, a calm multi-tone palette, clearer hierarchy, slightly fuller typography, rounded cards and restrained motion.\n- Kept the primary action enabled when overlay permission is missing; it now routes to Android overlay settings instead of presenting a disabled control.\n- Redesigned the floating panel and 96×56dp bubble with a glass-inspired translucent gradient treatment and a short scale/fade entrance.\n- Enabled dragging from non-interactive panel content and empty space while preserving Minimize/Đóng button clicks.\n- Localized overlay and foreground-notification copy.\n- No macro execution or AccessibilityService work was introduced. GitHub build and vivo X200s verification remain pending.\n\n## 2026-12-24 — Batch workflow validation passed
+## 2026-12-24 — Dark Liquid Glass UI/UX redesign committed (validation pending)
+
+- Replaced the light dashboard with a dark-first Liquid Glass-inspired Compose design, ambient navy/cyan lighting, translucent surfaces, fine specular borders and a single cyan/teal accent.
+- Simplified dashboard to title/P1 badge, live overlay status and one contextual start/stop toggle, compact permission card with one-line pill and a one-line roadmap footer.
+- Fixed badge wrapping with explicit one-line constraints and sufficient horizontal padding.
+- Replaced rectangular overlay buttons with circular glass-inspired minimize and close controls; reduced panel copy to a drag indicator, title and P1 label.
+- Redesigned the minimized bubble as a 104×48dp capsule with a cyan status dot and GRM label.
+- Requested Android 12+ blur-behind with a translucent gradient fallback. Preserved non-focusable/non-touch-modal overlay flags and existing actions.
+- Added a minimal in-process service-running state for the dashboard toggle. No macro, AccessibilityService, gesture-dispatch or dependency changes.
+- Build validation and vivo X200s acceptance are pending.
+
+## 2026-12-24 — Vietnamese FE/UI refresh implemented in source (validation pending)
+
+- Rebuilt the Compose home screen with Vietnamese copy, a calm multi-tone palette, clearer hierarchy, slightly fuller typography, rounded cards and restrained motion.
+- Kept the primary action enabled when overlay permission is missing; it now routes to Android overlay settings instead of presenting a disabled control.
+- Redesigned the floating panel and 96×56dp bubble with a glass-inspired translucent gradient treatment and a short scale/fade entrance.
+- Enabled dragging from non-interactive panel content and empty space while preserving Minimize/Đóng button clicks.
+- Localized overlay and foreground-notification copy.
+- No macro execution or AccessibilityService work was introduced. GitHub build and vivo X200s verification remain pending.
+
+## 2026-12-24 — Batch workflow validation passed
 
 - Verified push-triggered Build #29 (run ID `51600337264`): Gradle build SUCCESS; artifact upload correctly SKIPPED.
 - Verified manual-dispatch Build #30 (run ID `51601174010`): Gradle build and artifact upload SUCCESS.
