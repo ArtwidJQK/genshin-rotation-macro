@@ -15,7 +15,7 @@
 - A manually dispatched GitHub Actions test batch produces a debug APK artifact.
 - User confirms launch on vivo X200s.
 
-## P1 — App shell and overlay
+## P1 — App shell and overlay\n- Verify all user-facing app, overlay, bubble and notification text is Vietnamese.\n- Revoke overlay permission: primary action remains enabled and opens the correct Android overlay-permission settings page; it must not attempt to create an overlay until permission is granted.\n- Grant permission and return: status updates and primary action starts the floating panel.\n- Verify the redesigned light multi-tone home screen, typography, safe insets, scrolling and landscape layout.\n- Verify glass-inspired overlay appearance and entrance animation on vivo X200s; confirm no visible stutter.\n- Verify the 76dp bubble is easy to see and tap.\n- Drag from header, title, description and blank panel area; verify Minimize and Đóng remain clickable.\n- Verify touch pass-through, minimize/expand, Close and notification Stop.\n\n## P1 — App shell and overlay
 - User-reported on vivo X200s: permission Granted; app launches without crash; expanded panel appears; panel can be shown and hidden; OriginOS indicates an active background service.
 - User-reported issue: portrait app text is partly obscured by the front camera/display cutout; landscape not tested.
 - MainActivity applies `safeDrawingPadding()` to avoid unsafe display areas. Android Build #19 passed for the source correction; verify the corrected layout using the selected manual batch APK.
