@@ -39,7 +39,7 @@ The above are user-reported device observations, not independent instrumentation
 ## Batch testing workflow
 
 The Android Build workflow has two modes:
-- Push to main: runs Gradle compilation validation but does not upload a downloadable APK.
+- Relevant Android source/build/workflow changes pushed to main: run Gradle compilation validation but do not upload a downloadable APK. Documentation-only changes do not trigger a build.
 - Manual workflow dispatch: builds and uploads a uniquely named APK artifact, genshin-rotation-macro-test-batch-run-<run number>, retained for 30 days.
 
 Batch procedure: accumulate related changes, confirm the intended commit is on main, open Actions → Android Build → Run workflow, wait for SUCCESS, download that run's artifact, then test the full relevant checklist in one session. Push-triggered builds are compile validation only, not the APK selected for device testing.
