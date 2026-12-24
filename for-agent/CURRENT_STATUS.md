@@ -3,7 +3,7 @@
 **Last updated:** 2026-12-24  
 **Repository:** [ArtwidJQK/genshin-rotation-macro](https://github.com/ArtwidJQK/genshin-rotation-macro)  
 **Current milestone:** P1 — App Shell & Floating Overlay  
-**Overall status:** P0 COMPLETE / P1 DARK LIQUID GLASS REDESIGN COMMITTED; BUILD VALIDATION AND DEVICE ACCEPTANCE PENDING
+**Overall status:** P0 COMPLETE / P1 CORE INTERACTIONS USER-TESTED PASS; BLUR REGRESSION FIX COMMITTED; REBUILD AND VISUAL RETEST PENDING
 
 ## 2026-12-24 — Dark Liquid Glass redesign (source committed; validation pending)
 
@@ -17,6 +17,16 @@
 - Overlay service exposes a minimal in-process running flag for dashboard state. Existing foreground notification Stop, drag, minimize/reopen, close, touch pass-through and permission checks remain in place.
 - No AccessibilityService, gesture dispatch, macro execution, or new dependencies were added.
 - Source has not yet passed the current GitHub Actions build or vivo X200s visual/interaction acceptance. Do not mark FE or P1 complete.
+
+## 2026-12-24 — P1 device acceptance and full-screen blur regression
+
+- User reports all six P1 interaction checks pass on the installed manual-run APK: app launch; show/hide; panel and bubble drag; minimize/restore; Close and notification Stop; touch pass-through outside the overlay.
+- Visual regression: the content behind the floating panel/bubble was heavily blurred while the overlay was visible. The issue cleared after leaving and returning to the app.
+- Source inspection identified the direct cause: `FLAG_BLUR_BEHIND` with `setBlurBehindRadius(dp(22))` on the application overlay window. This requests blur of content behind the overlay window, not a blur clipped to the panel surface; it can therefore affect a much larger region than intended. No explicit background dim amount was configured.
+- Fix committed: removed blur-behind flag/radius and the now-unneeded OEM retry path. The translucent navy gradient, fine border, elevation, panel/bubble geometry, non-focusable/non-touch-modal flags and all existing interactions remain unchanged.
+- Fix commit: `7c13e09e9d2723ce90f3522213ff0b2c61823814`.
+- P1 is not complete yet: the corrected source must pass GitHub Actions, then a newly dispatched APK must be installed and visually retested. Confirm the app behind both expanded panel and GRM bubble remains sharp, and repeat touch pass-through.
+- Do not reintroduce window-level blur-behind. If local blur is reconsidered later, it must be clipped strictly to the panel surface and independently tested on OriginOS.
 
 ## Product intent snapshot
 
