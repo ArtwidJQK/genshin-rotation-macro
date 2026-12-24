@@ -25,7 +25,12 @@ Android app for creating and executing user-authored screen-touch sequences thro
 - The user explicitly grants `SYSTEM_ALERT_WINDOW`; the app checks it with `Settings.canDrawOverlays()`.
 - The user explicitly starts the overlay from the visible Activity.
 - The overlay service uses `TYPE_APPLICATION_OVERLAY`, a non-focusable and non-touch-modal window, so it handles touches inside its own visible bounds while allowing touches outside those bounds to reach the underlying app.
-- The panel has a draggable header, a Minimize action, a Close action, and a compact draggable bubble that can be tapped to expand.
+- The dashboard uses a dark-first Liquid Glass-inspired visual system: deep navy ambient background, restrained cyan/teal accent, translucent glass cards, 1dp light specular borders, 24–28dp radii, and compact one-line pills.
+- The dashboard exposes one contextual start/stop action reflecting the foreground overlay service state, plus a compact permission status row. If permission is absent, the action routes to Settings instead of attempting to create a window.
+- The expanded panel uses a dark translucent surface, 27dp corners, a slim drag indicator, concise title/P1 status and circular minimize/close icon buttons. The minimized control is a 104×48dp capsule with a status dot and GRM label.
+- On Android 12+ the overlay requests window blur-behind using `WindowManager.LayoutParams.FLAG_BLUR_BEHIND` / `setBlurBehindRadius`; a translucent dark gradient and specular border provide the fallback. This is window backdrop blur, not a RenderEffect applied to the panel itself.
+- All status chips and badges must remain on one line with explicit no-wrap constraints and adequate minimum width.
+- The panel has a draggable header/content surface, a Minimize action, a Close action, and a compact draggable bubble that can be tapped to expand.
 - A persistent notification exposes a Stop action. Stopping the service removes the overlay.
 - Permission revocation or window attachment failure stops the service safely.
 - No gesture dispatch or macro execution is present in P1.
