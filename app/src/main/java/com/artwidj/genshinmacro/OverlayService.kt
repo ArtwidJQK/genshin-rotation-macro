@@ -94,6 +94,7 @@ class OverlayService : Service() {
     private fun showOverlay(collapsed: Boolean) {
         removeOverlay()
 
+        val blurSupportedByApi = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         val params = WindowManager.LayoutParams(
             if (collapsed) dp(104) else dp(286),
             if (collapsed) dp(48) else WindowManager.LayoutParams.WRAP_CONTENT,
@@ -106,29 +107,49 @@ class OverlayService : Service() {
             gravity = Gravity.TOP or Gravity.START
             x = currentX
             y = currentY
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (blurSupportedByApi) {
                 flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
                 setBlurBehindRadius(dp(22))
             }
         }
 
         val view = if (collapsed) createBubble() else createPanel()
-        try {
+        val attached = try {
             windowManager.addView(view, params)
-            overlayView = view
-            isRunning = true
-            view.alpha = 0f
-            view.scaleX = if (collapsed) 0.94f else 0.97f
-            view.scaleY = if (collapsed) 0.94f else 0.97f
-            view.animate()
-                .alpha(1f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(210L)
-                .start()
+            true
         } catch (_: Exception) {
-            stopSelf()
+            if (blurSupportedByApi) {
+                // Some OEM builds do not allow blur-behind for application overlays.
+                // Retry with the translucent glass surface and no blur flag.
+                params.flags = params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+                params.setBlurBehindRadius(0)
+                try {
+                    windowManager.addView(view, params)
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+            } else {
+                false
+            }
         }
+
+        if (!attached) {
+            stopSelf()
+            return
+        }
+
+        overlayView = view
+        isRunning = true
+        view.alpha = 0f
+        view.scaleX = if (collapsed) 0.94f else 0.97f
+        view.scaleY = if (collapsed) 0.94f else 0.97f
+        view.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(210L)
+            .start()
     }
 
     private fun createPanel(): View {
