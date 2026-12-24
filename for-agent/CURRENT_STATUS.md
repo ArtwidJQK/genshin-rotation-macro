@@ -2,9 +2,8 @@
 
 **Last updated:** 2026-12-24  
 **Repository:** [ArtwidJQK/genshin-rotation-macro](https://github.com/ArtwidJQK/genshin-rotation-macro)  
-**Current milestone:** P0 — Bootstrap  
-**Overall status:** IN PROGRESS  
-**Build status:** UNKNOWN / AWAITING USER-REPORTED RESULT
+**Current milestone:** P0 — Bootstrap COMPLETE; P1 — App Shell & Floating Overlay is next  
+**Overall status:** P0 COMPLETE / P1 NOT STARTED
 
 ## Product intent snapshot
 
@@ -12,7 +11,7 @@ Build a local-first Android touch-rotation app with hybrid automatic execution a
 
 ## Verified repository state
 
-The root README now links directly to this handoff folder. The following files were added to the default branch during the initial bootstrap:
+The default branch contains:
 - Root Gradle project configuration and app module configuration.
 - Minimal Android manifest.
 - Minimal Jetpack Compose MainActivity placeholder.
@@ -27,26 +26,31 @@ The current MainActivity is only a P0 placeholder. Overlay, AccessibilityService
 - [x] Android project skeleton committed.
 - [x] Minimal Compose placeholder screen committed.
 - [x] GitHub Actions debug-build workflow committed.
-- [x] Cloud build confirmed PASSED — user reports all 5 GitHub Actions workflow runs succeeded (2026-12-24).
-- [ ] APK artifact confirmed available/downloadable.
-- [ ] User downloads and installs APK on vivo X200s.
-- [ ] User confirms app launches.
+- [x] Cloud build confirmed successful. User reports 15/15 runs succeeded; latest run #15 was independently checked and concluded SUCCESS.
+- [x] APK artifact upload confirmed. Run #15 artifact `genshin-rotation-macro-debug` exists, is approximately 8.6 MB, and had not expired when checked.
+- [x] User downloaded, installed and opened the APK on vivo X200s; user reported the displayed P0 placeholder screen.
 
-## Build evidence
+**P0 result: COMPLETE.** This confirms build, artifact availability and basic installation/launch only. It does not confirm overlay, gesture dispatch, macro execution or device compatibility for those future features.
 
-The user reported on 2026-12-24 that all five GitHub Actions build workflows succeeded. Record this as USER-CONFIRMED. Individual run IDs/logs have not been independently inspected in this handoff.
+## Build and device evidence
 
-**Still unverified:** APK artifact availability/download, installation on vivo X200s, and successful app launch.
-
-**Required next step:** Confirm the APK artifact is downloadable, then guide the user to install and open it on vivo X200s. Record the device result. P0 is cloud-build complete but not fully closed until install/launch is confirmed. Do not begin P1 unless the user explicitly authorizes parallel work.
+- Latest checked run: Android Build #15, run ID `51592542555`, commit `9903fe2d79454f65e417b4c387e091d680393244`, conclusion `success`.
+- Latest checked artifact: `genshin-rotation-macro-debug`, artifact ID `17771165961`, approximately 8.6 MB, not expired at time of check.
+- Device result: user confirms APK opened on vivo X200s and displayed:
+  - “Genshin Rotation Macro”
+  - “P0 project bootstrap”
+  - “The app shell is ready. Overlay controls and macro execution are not implemented yet.”
+  - “Coming in next milestone”
+- The “Coming in next milestone” text is currently static placeholder copy, not an interactive button. No action is expected when tapped.
 
 ## Implemented vs not implemented
 
 | Capability | State |
 |---|---|
-| Android Gradle project skeleton | COMMITTED; build not yet confirmed |
-| Compose placeholder activity | COMMITTED; runtime not device-tested |
-| GitHub Actions workflow | 5 successful runs, user-confirmed; individual logs not independently inspected |
+| Android Gradle project skeleton | COMMITTED; cloud build successful |
+| Compose placeholder activity | COMMITTED; opened by user on vivo X200s |
+| GitHub Actions debug build | 15 successful runs user-reported; latest #15 independently verified |
+| Debug APK artifact | Upload independently verified on run #15; user downloaded and installed |
 | Floating overlay | NOT IMPLEMENTED |
 | Accessibility gesture service | NOT IMPLEMENTED |
 | TAP / HOLD dispatcher | NOT IMPLEMENTED |
@@ -54,7 +58,7 @@ The user reported on 2026-12-24 that all five GitHub Actions build workflows suc
 | Rotation editor | NOT IMPLEMENTED |
 | Local rotation persistence | NOT IMPLEMENTED |
 | Coordinate calibration | SPECIFIED ONLY |
-| vivo X200s validation | NOT STARTED |
+| P1 implementation | NOT STARTED |
 
 ## Known environment constraints
 
@@ -62,6 +66,10 @@ The user reported on 2026-12-24 that all five GitHub Actions build workflows suc
 - Assume no functioning laptop or local Android Studio.
 - Prefer GitHub Actions for builds and browser-based instructions.
 
+## Next milestone
+
+P1 — App Shell & Floating Overlay. Before implementation, follow the roadmap and obtain user authorization for the P1 scope. Keep P1 limited to permission onboarding, overlay UI and lifecycle; do not add gesture dispatch in P1.
+
 ## Handoff instruction
 
-Start by asking for or inspecting the latest Actions run evidence. If it failed, inspect the exact failing job/log and make the smallest fix. If it passed, confirm artifact availability and guide the user through downloading/installing it. Then update status and changelog before proposing P1.
+P0 is closed. Read `MASTER_PLAN.md`, `RULES.md` and the technical specification before proposing or implementing P1. Do not claim any unimplemented capability is available.
