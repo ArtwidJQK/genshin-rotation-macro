@@ -96,8 +96,8 @@ class OverlayService : Service() {
         removeOverlay()
 
         val params = WindowManager.LayoutParams(
-            if (collapsed) dp(76) else dp(292),
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            if (collapsed) dp(96) else dp(292),
+            if (collapsed) dp(56) else WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -196,7 +196,7 @@ class OverlayService : Service() {
 
     private fun createBubble(): View {
         val bubble = TextView(this).apply {
-            text = "GRM"
+            text = "◉  GRM"
             textSize = 15f
             typeface = Typeface.create("sans-serif-bold", Typeface.NORMAL)
             setTextColor(Color.WHITE)
@@ -205,7 +205,7 @@ class OverlayService : Service() {
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.rgb(64, 151, 177), Color.rgb(66, 153, 133))
             ).apply {
-                cornerRadius = dp(38).toFloat()
+                cornerRadius = dp(28).toFloat()
                 setStroke(dp(1), Color.argb(170, 220, 248, 248))
             }
             elevation = dp(12).toFloat()
