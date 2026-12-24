@@ -15,6 +15,15 @@ on:
       - 'gradlew.bat'
       - '.github/workflows/android-build.yml'
   workflow_dispatch:
+    inputs:
+      build_target:
+        description: 'Build target for manual APK packaging'
+        required: false
+        default: 'debug'
+        type: choice
+        options:
+          - debug
+          - release_unsigned
 
 permissions:
   contents: read
@@ -38,15 +47,37 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
-        run: gradle assembleDebug
+      - name: Run JVM unit tests and build debug APK
+        run: gradle testDebugUnitTest assembleDebug
 
-      # Pushes validate compilation; only a manual dispatch publishes a test APK.
+      - name: Build unsigned release APK (when requested)
+        if: github.event_name == 'workflow_dispatch' && inputs.build_target == 'release_unsigned'
+        run: gradle assembleRelease
+
+      # Pushes validate tests and compilation; only a manual dispatch publishes a test APK.
       - name: Upload debug APK for device testing
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && (inputs.build_target == '' || inputs.build_target == 'debug')
         uses: actions/upload-artifact@v4
         with:
           name: genshin-rotation-macro-test-batch-run-${{ github.run_number }}
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload unsigned release APK for P7 validation
+        if: github.event_name == 'workflow_dispatch' && inputs.build_target == 'release_unsigned'
+        uses: actions/upload-artifact@v4
+        with:
+          name: genshin-rotation-macro-release-unsigned-run-${{ github.run_number }}
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload unit test report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results-run-${{ github.run_number }}
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 14

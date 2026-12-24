@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Rotation Macro</string>
+    <string name="accessibility_service_label">Rotation Macro — Thao tác chạm</string>
+    <string name="accessibility_service_description">Chỉ thực hiện thao tác chạm (TAP) và giữ (HOLD) theo tọa độ do người dùng tự cấu hình và kích hoạt. Ứng dụng không đọc nội dung màn hình, không theo dõi sự kiện ứng dụng khác, không truy cập bộ nhớ trò chơi và không gửi dữ liệu ra ngoài.</string>
+</resources>
