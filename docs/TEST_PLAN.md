@@ -7,12 +7,15 @@
 - User confirms launch on vivo X200s.
 
 ## P1 — App shell and overlay
+- User-reported on vivo X200s: permission Granted; app launches without crash; expanded panel appears; panel can be shown and hidden; OriginOS indicates an active background service.
+- User-reported issue: portrait app text is partly obscured by the front camera/display cutout; landscape not tested.
+- MainActivity now applies `safeDrawingPadding()` to avoid unsafe display areas. Verify this correction after the next APK build.
 - Overlay permission denied: app explains why permission is needed and remains usable.
 - Permission grant: returning from Settings updates the permission status without restarting the app.
 - Show panel: user action starts the foreground service and displays the panel.
-- Drag header: panel moves and remains within the visible display bounds.
-- Minimize: panel becomes a compact bubble.
-- Expand: tapping the bubble restores the panel.
+- Drag header: panel moves and remains within the visible display bounds. (Pending device verification.)
+- Minimize: panel becomes a compact bubble. (Pending device verification.)
+- Expand: tapping the bubble restores the panel. (Pending device verification.)
 - Close: removes the overlay and stops the service.
 - Notification Stop action: removes the overlay and stops the service.
 - Touch outside overlay bounds: underlying app receives the touch.
