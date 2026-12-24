@@ -3,7 +3,7 @@
 **Last updated:** 2026-12-24  
 **Repository:** [ArtwidJQK/genshin-rotation-macro](https://github.com/ArtwidJQK/genshin-rotation-macro)  
 **Current milestone:** P1 — App Shell & Floating Overlay  
-**Overall status:** P0 COMPLETE / P1 BUILD VERIFIED; PARTIAL DEVICE TEST PASSED; CUTOUT FIX BUILD PENDING
+**Overall status:** P0 COMPLETE / P1 BUILD VERIFIED; PARTIAL DEVICE TEST PASSED; BATCH TEST WORKFLOW CONFIGURED — VALIDATION PENDING
 
 ## Product intent snapshot
 
@@ -34,7 +34,17 @@ The above are user-reported device observations, not independent instrumentation
 - Minimize, expand, Close, and notification Stop actions.
 - Overlay window is non-focusable and non-touch-modal; touches outside its visible bounds are intended to pass through.
 - Foreground service declares `specialUse` on API 34+ with a subtype describing the user-requested floating controls.
-- MainActivity now applies Compose `safeDrawingPadding()` to keep app content within safe drawing insets; this cutout-layout correction is awaiting a new build and device verification.
+- MainActivity applies Compose `safeDrawingPadding()` to keep app content within safe drawing insets; Android Build #19 passed for this code correction, but device verification remains pending.
+
+## Batch testing workflow
+
+The Android Build workflow has two modes:
+- Push to main: runs Gradle compilation validation but does not upload a downloadable APK.
+- Manual workflow dispatch: builds and uploads a uniquely named APK artifact, genshin-rotation-macro-test-batch-run-<run number>, retained for 30 days.
+
+Batch procedure: accumulate related changes, confirm the intended commit is on main, open Actions → Android Build → Run workflow, wait for SUCCESS, download that run's artifact, then test the full relevant checklist in one session. Push-triggered builds are compile validation only, not the APK selected for device testing.
+
+This workflow configuration is committed but post-change validation is pending. Do not assume a manual artifact exists until its run and artifact are inspected.
 
 ## Not yet verified on device
 
@@ -53,6 +63,10 @@ The above are user-reported device observations, not independent instrumentation
 
 ## P1 build evidence
 
+- Android Build #19, run ID `51598477612`, commit `6c5b9fc2996cc85cd78f9c6293a0d5da538666a1`, conclusion SUCCESS; includes the safe-inset source correction.
+- Android Build #23, run ID `51598506049`, commit `f2abc97a87a44ef1b1f59f10162969868f19a0e4`, conclusion SUCCESS; validates the pre-batch-workflow repository state.
+- The new batch workflow requires post-change validation.
+
 - Android Build #18, run ID `51595647444`, commit `30a218986bbc0b77544ef8a5a70384a04dffbabe`, conclusion SUCCESS.
 - Artifact: `genshin-rotation-macro-debug`, artifact ID `17772241604`, size 9,055,510 bytes, not expired at time checked.
 - Artifact URL: https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/51595647444/artifacts/17772241604
@@ -68,7 +82,9 @@ The above are user-reported device observations, not independent instrumentation
 | Panel show/hide | USER-REPORTED PASS |
 | Drag / minimize / restore / close individual actions | NOT FULLY VERIFIED |
 | Touch pass-through outside overlay bounds | CONFIGURED; NOT DEVICE-VERIFIED |
-| Portrait safe-inset correction | CODE UPDATED; BUILD/DEVICE TEST PENDING |
+| Portrait safe-inset correction | CODE UPDATED; BUILD PASSED; DEVICE TEST PENDING |
+| Batch build workflow | CONFIGURED; POST-CHANGE VALIDATION PENDING |
+| GitHub Releases distribution | NOT STARTED; deferred to Phase B |
 | Accessibility gesture service | NOT IMPLEMENTED |
 | TAP / HOLD dispatcher | NOT IMPLEMENTED |
 | Hybrid state machine | SPECIFIED ONLY |
@@ -90,7 +106,8 @@ The above are user-reported device observations, not independent instrumentation
 - [ ] Notification Stop action works.
 - [ ] Touches outside overlay bounds reach the underlying app.
 - [ ] Permission revocation and service lifecycle behavior are verified.
-- [ ] Portrait safe-inset correction is built and verified.
+- [x] Portrait safe-inset correction builds successfully.
+- [ ] Portrait safe-inset correction is verified on vivo X200s.
 - [ ] Landscape layout is tested.
 
 ## Scope boundary
@@ -99,4 +116,4 @@ P1 contains no AccessibilityService, gesture dispatch, TAP/HOLD execution, rotat
 
 ## Next action
 
-Build the safe-inset correction, then have the user verify portrait text placement and complete the remaining P1 overlay interaction tests. Do not mark P1 complete until acceptance criteria are met.
+Validate the new workflow with a push-triggered run and one manual batch run. Then use only the manual-run artifact for the next consolidated P1 device test. Do not mark P1 complete until acceptance criteria are met.
