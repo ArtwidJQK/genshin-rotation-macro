@@ -3,9 +3,22 @@
 **Last updated:** 2026-12-24  
 **Repository:** [ArtwidJQK/genshin-rotation-macro](https://github.com/ArtwidJQK/genshin-rotation-macro)  
 **Current milestone:** P1 — App Shell & Floating Overlay  
-**Overall status:** P0 COMPLETE / P1 UI REFRESH IMPLEMENTED IN SOURCE; BUILD AND DEVICE VERIFICATION PENDING
+**Overall status:** P0 COMPLETE / P1 DARK LIQUID GLASS REDESIGN COMMITTED; BUILD VALIDATION AND DEVICE ACCEPTANCE PENDING
 
-## 2026-12-24 — Vietnamese FE/UI refresh (source committed; validation pending)\n\n- Reworked the home screen into a Vietnamese, light, calm multi-tone layout with clearer hierarchy, slightly stronger typography, rounded cards, status pills and subtle gradients.\n- Fixed the permission-revoked UX: the primary action remains enabled and opens Android overlay settings when permission is missing; it starts the overlay only when permission is granted.\n- Reworked the floating panel into a larger, glass-inspired translucent gradient panel with a Dynamic-Island-inspired compact control; bubble size increased to 96×56dp.\n- Added short alpha/scale entrance animation. The visual treatment is layered translucency, not guaranteed system backdrop blur; this avoids depending on API 31+ blur behavior.\n- Panel drag now works from header, title, description and empty panel space; interactive buttons retain their own click actions.\n- Localized panel, bubble accessibility description, foreground notification and notification action to Vietnamese.\n- No gesture execution, AccessibilityService, persistence or macro features were added. Build and vivo X200s verification are pending.\n\n## Product intent snapshot
+## 2026-12-24 — Dark Liquid Glass redesign (source committed; validation pending)
+
+- Replaced the previous light dashboard with a dark-first Compose dashboard: deep navy background, restrained cyan/teal ambient glow, translucent glass cards, 1dp specular borders and a single cyan/teal accent.
+- Dashboard hierarchy is now compact: Rotation Macro + P1 pill, one hero status card with a single contextual toggle, a compact overlay-permission card with a one-line pill, and a one-line roadmap footer.
+- Permission badge text is constrained to one line with `maxLines = 1`, `softWrap = false`, and sufficient horizontal padding.
+- The contextual toggle starts the foreground overlay when off and stops the service when on. When overlay permission is missing, it routes to Android Settings and does not attempt to show an overlay.
+- Floating panel is now a dark translucent glass surface with 27dp corners, a slim drag handle, short title/P1 status, and circular minimize/close icon controls. Removed legacy rectangular system-style buttons and verbose panel copy.
+- Minimized control is a 104×48dp dark capsule with a cyan status dot and GRM label.
+- Android 12+ blur-behind is requested through `WindowManager.LayoutParams.FLAG_BLUR_BEHIND` / `setBlurBehindRadius`; translucent gradient and fine border remain the fallback when the device/OEM does not render blur.
+- Overlay service exposes a minimal in-process running flag for dashboard state. Existing foreground notification Stop, drag, minimize/reopen, close, touch pass-through and permission checks remain in place.
+- No AccessibilityService, gesture dispatch, macro execution, or new dependencies were added.
+- Source has not yet passed the current GitHub Actions build or vivo X200s visual/interaction acceptance. Do not mark FE or P1 complete.
+
+## Product intent snapshot
 
 Build a local-first Android touch-rotation app with hybrid automatic execution and Pause / Resume / Skip / Stop controls. The app must not inspect game content or internals, read process memory, inject code or modify game files. See RULES.md.
 
