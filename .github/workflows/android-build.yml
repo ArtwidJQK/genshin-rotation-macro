@@ -1,5 +1,7 @@
 name: Android Build
 
+run-name: Android Build — ${{ github.event_name == 'workflow_dispatch' && 'Device test batch' || 'Push validation' }}
+
 on:
   push:
     branches: [main]
@@ -30,9 +32,12 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug
 
-      - name: Upload debug APK
+      # Pushes validate compilation; only a manual dispatch publishes a test APK.
+      - name: Upload debug APK for device testing
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: genshin-rotation-macro-debug
+          name: genshin-rotation-macro-test-batch-run-${{ github.run_number }}
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 30
