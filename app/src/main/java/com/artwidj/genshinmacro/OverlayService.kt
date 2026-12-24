@@ -18,7 +18,6 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
@@ -76,7 +75,7 @@ class OverlayService : Service() {
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("Rotation Macro · Bảng nổi")
-            .setContentText("Bảng điều khiển đang hoạt động. Chưa chạy tự động hóa.")
+            .setContentText("Bảng điều khiển đang hoạt động.")
             .setOngoing(true)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Tắt bảng nổi", stopPendingIntent)
             .build()
@@ -96,8 +95,8 @@ class OverlayService : Service() {
         removeOverlay()
 
         val params = WindowManager.LayoutParams(
-            if (collapsed) dp(96) else dp(292),
-            if (collapsed) dp(56) else WindowManager.LayoutParams.WRAP_CONTENT,
+            if (collapsed) dp(104) else dp(286),
+            if (collapsed) dp(48) else WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -107,20 +106,25 @@ class OverlayService : Service() {
             gravity = Gravity.TOP or Gravity.START
             x = currentX
             y = currentY
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                setBlurBehindRadius(dp(22))
+            }
         }
 
         val view = if (collapsed) createBubble() else createPanel()
         try {
             windowManager.addView(view, params)
             overlayView = view
+            if (!collapsed) isRunning = true
             view.alpha = 0f
-            view.scaleX = if (collapsed) 0.88f else 0.96f
-            view.scaleY = if (collapsed) 0.88f else 0.96f
+            view.scaleX = if (collapsed) 0.94f else 0.97f
+            view.scaleY = if (collapsed) 0.94f else 0.97f
             view.animate()
                 .alpha(1f)
                 .scaleX(1f)
                 .scaleY(1f)
-                .setDuration(190L)
+                .setDuration(210L)
                 .start()
         } catch (_: Exception) {
             stopSelf()
@@ -130,87 +134,128 @@ class OverlayService : Service() {
     private fun createPanel(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(17), dp(15), dp(17), dp(15))
-            background = glassBackground()
-            elevation = dp(12).toFloat()
+            setPadding(dp(17), dp(12), dp(17), dp(16))
+            background = glassBackground(isBubble = false)
+            elevation = dp(18).toFloat()
+            clipToOutline = true
         }
 
-        val header = TextView(this).apply {
-            text = "◉  BẢNG ĐIỀU KHIỂN"
-            setTextColor(Color.rgb(205, 232, 239))
-            textSize = 12f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            letterSpacing = 0.06f
-            setPadding(dp(3), dp(5), dp(3), dp(12))
+        val dragIndicator = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(3).toFloat()
+                setColor(Color.argb(155, 230, 244, 250))
+            }
         }
-        attachDrag(header)
-        root.addView(header)
+        root.addView(
+            dragIndicator,
+            LinearLayout.LayoutParams(dp(34), dp(4)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(13)
+            }
+        )
+        attachDrag(dragIndicator)
 
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val titleGroup = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
         val title = TextView(this).apply {
             text = "Rotation Macro"
             setTextColor(Color.WHITE)
-            textSize = 20f
+            textSize = 17f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setPadding(dp(3), 0, dp(3), dp(5))
+            letterSpacing = -0.015f
+            maxLines = 1
         }
-        attachDrag(title)
-        root.addView(title)
-
-        val description = TextView(this).apply {
-            text = "Bản thử nghiệm P1\nChưa có chức năng tự động chạm hoặc giữ."
-            setTextColor(Color.rgb(213, 225, 233))
-            textSize = 13.5f
-            setLineSpacing(dp(3).toFloat(), 1f)
-            setPadding(dp(3), 0, dp(3), dp(15))
-        }
-        attachDrag(description)
-        root.addView(description)
-
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-
-        val minimize = Button(this).apply {
-            text = "Thu gọn"
-            isAllCaps = false
+        val subtitle = TextView(this).apply {
+            text = "BẢNG NỔI  ·  P1"
+            setTextColor(Color.rgb(174, 192, 208))
+            textSize = 10f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setOnClickListener { showOverlay(collapsed = true) }
+            letterSpacing = 0.075f
+            maxLines = 1
+            setPadding(0, dp(3), 0, 0)
         }
-        val close = Button(this).apply {
-            text = "Đóng"
-            isAllCaps = false
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setOnClickListener { stopSelf() }
+        titleGroup.addView(title)
+        titleGroup.addView(subtitle)
+        attachDrag(titleGroup)
+        header.addView(
+            titleGroup,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+
+        val minimize = iconButton("−", "Thu gọn bảng nổi") {
+            showOverlay(collapsed = true)
         }
-        controls.addView(minimize, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-            marginEnd = dp(6)
+        val close = iconButton("×", "Đóng bảng nổi") {
+            stopSelf()
+        }
+        header.addView(minimize, LinearLayout.LayoutParams(dp(38), dp(38)).apply {
+            marginStart = dp(7)
         })
-        controls.addView(close, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-            marginStart = dp(6)
+        header.addView(close, LinearLayout.LayoutParams(dp(38), dp(38)).apply {
+            marginStart = dp(7)
         })
-        root.addView(controls)
-
+        root.addView(header)
         attachDrag(root)
+        attachDrag(header)
         return root
     }
 
-    private fun createBubble(): View {
-        val bubble = TextView(this).apply {
-            text = "◉  GRM"
-            textSize = 15f
-            typeface = Typeface.create("sans-serif-bold", Typeface.NORMAL)
+    private fun iconButton(symbol: String, description: String, action: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = symbol
+            textSize = if (symbol == "×") 25f else 22f
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(64, 151, 177), Color.rgb(66, 153, 133))
-            ).apply {
-                cornerRadius = dp(28).toFloat()
-                setStroke(dp(1), Color.argb(170, 220, 248, 248))
+            contentDescription = description
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(100, 235, 245, 250))
+                setStroke(dp(1), Color.argb(48, 255, 255, 255))
             }
-            elevation = dp(12).toFloat()
-            contentDescription = "Bảng Rotation Macro. Chạm để mở rộng hoặc kéo để di chuyển."
+            elevation = dp(4).toFloat()
+            isClickable = true
+            isFocusable = false
+            setOnClickListener { action() }
         }
+    }
+
+    private fun createBubble(): View {
+        val bubble = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(16), 0, dp(16), 0)
+            background = glassBackground(isBubble = true)
+            elevation = dp(16).toFloat()
+            contentDescription = "Bảng nổi Rotation Macro. Chạm để mở hoặc kéo để di chuyển."
+        }
+        val dot = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(101, 230, 208))
+            }
+            elevation = dp(4).toFloat()
+        }
+        bubble.addView(dot, LinearLayout.LayoutParams(dp(7), dp(7)).apply {
+            marginEnd = dp(9)
+        })
+        val label = TextView(this).apply {
+            text = "GRM"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            letterSpacing = 0.11f
+            setTextColor(Color.WHITE)
+            maxLines = 1
+        }
+        bubble.addView(label)
+        attachDrag(bubble)
 
         var downRawX = 0f
         var downRawY = 0f
@@ -290,12 +335,16 @@ class OverlayService : Service() {
         }
     }
 
-    private fun glassBackground() = GradientDrawable(
+    private fun glassBackground(isBubble: Boolean) = GradientDrawable(
         GradientDrawable.Orientation.TL_BR,
-        intArrayOf(Color.argb(246, 31, 53, 70), Color.argb(242, 43, 83, 94))
+        if (isBubble) {
+            intArrayOf(Color.argb(226, 20, 33, 48), Color.argb(222, 26, 49, 61))
+        } else {
+            intArrayOf(Color.argb(232, 17, 27, 42), Color.argb(224, 28, 43, 59))
+        }
     ).apply {
-        cornerRadius = dp(25).toFloat()
-        setStroke(dp(1), Color.argb(190, 190, 229, 232))
+        cornerRadius = dp(if (isBubble) 26 else 27).toFloat()
+        setStroke(dp(1), Color.argb(38, 255, 255, 255))
     }
 
     private fun removeOverlay() {
@@ -328,6 +377,7 @@ class OverlayService : Service() {
         (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        isRunning = false
         removeOverlay()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
@@ -336,6 +386,10 @@ class OverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+
         const val ACTION_COLLAPSE = "com.artwidj.genshinmacro.action.COLLAPSE"
         const val ACTION_STOP = "com.artwidj.genshinmacro.action.STOP"
         private const val CHANNEL_ID = "rotation_macro_overlay"
