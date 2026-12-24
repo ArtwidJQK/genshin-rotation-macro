@@ -27,16 +27,18 @@ The current MainActivity is only a P0 placeholder. Overlay, AccessibilityService
 - [x] Android project skeleton committed.
 - [x] Minimal Compose placeholder screen committed.
 - [x] GitHub Actions debug-build workflow committed.
-- [ ] First cloud build confirmed PASSED.
-- [ ] APK artifact confirmed available.
+- [x] Cloud build confirmed PASSED — user reports all 5 GitHub Actions workflow runs succeeded (2026-12-24).
+- [ ] APK artifact confirmed available/downloadable.
 - [ ] User downloads and installs APK on vivo X200s.
 - [ ] User confirms app launches.
 
 ## Build evidence
 
-The workflow was triggered after the bootstrap files were committed. The exact final run conclusion has not been verified in this handoff. Do not assume it passed or failed.
+The user reported on 2026-12-24 that all five GitHub Actions build workflows succeeded. Record this as USER-CONFIRMED. Individual run IDs/logs have not been independently inspected in this handoff.
 
-**Required next step:** User will provide the GitHub Actions result (status, error log or artifact availability). Inspect that evidence, diagnose if needed, and update this file and CHANGELOG.md. Do not proceed to P1 until P0 build/install gate is resolved unless the user explicitly authorizes otherwise.
+**Still unverified:** APK artifact availability/download, installation on vivo X200s, and successful app launch.
+
+**Required next step:** Confirm the APK artifact is downloadable, then guide the user to install and open it on vivo X200s. Record the device result. P0 is cloud-build complete but not fully closed until install/launch is confirmed. Do not begin P1 unless the user explicitly authorizes parallel work.
 
 ## Implemented vs not implemented
 
@@ -44,7 +46,7 @@ The workflow was triggered after the bootstrap files were committed. The exact f
 |---|---|
 | Android Gradle project skeleton | COMMITTED; build not yet confirmed |
 | Compose placeholder activity | COMMITTED; runtime not device-tested |
-| GitHub Actions workflow | COMMITTED; outcome pending confirmation |
+| GitHub Actions workflow | 5 successful runs, user-confirmed; individual logs not independently inspected |
 | Floating overlay | NOT IMPLEMENTED |
 | Accessibility gesture service | NOT IMPLEMENTED |
 | TAP / HOLD dispatcher | NOT IMPLEMENTED |
