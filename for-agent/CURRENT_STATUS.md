@@ -13,7 +13,7 @@
 - The contextual toggle starts the foreground overlay when off and stops the service when on. When overlay permission is missing, it routes to Android Settings and does not attempt to show an overlay.
 - Floating panel is now a dark translucent glass surface with 27dp corners, a slim drag handle, short title/P1 status, and circular minimize/close icon controls. Removed legacy rectangular system-style buttons and verbose panel copy.
 - Minimized control is a 104×48dp dark capsule with a cyan status dot and GRM label.
-- Android 12+ blur-behind is requested through `WindowManager.LayoutParams.FLAG_BLUR_BEHIND` / `setBlurBehindRadius`; translucent gradient and fine border remain the fallback when the device/OEM does not render blur.
+- Android 12+ blur-behind is requested through `WindowManager.LayoutParams.FLAG_BLUR_BEHIND` / `setBlurBehindRadius`; translucent gradient and fine border remain the fallback when the device/OEM does not render blur; if adding a blur-behind window is rejected, the service retries without the blur flag.
 - Overlay service exposes a minimal in-process running flag for dashboard state. Existing foreground notification Stop, drag, minimize/reopen, close, touch pass-through and permission checks remain in place.
 - No AccessibilityService, gesture dispatch, macro execution, or new dependencies were added.
 - Source has not yet passed the current GitHub Actions build or vivo X200s visual/interaction acceptance. Do not mark FE or P1 complete.
