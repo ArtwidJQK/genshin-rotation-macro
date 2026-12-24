@@ -3,9 +3,9 @@
 **Last updated:** 2026-12-24  
 **Repository:** [ArtwidJQK/genshin-rotation-macro](https://github.com/ArtwidJQK/genshin-rotation-macro)  
 **Current milestone:** P1 — App Shell & Floating Overlay  
-**Overall status:** P0 COMPLETE / P1 BUILD VERIFIED; PARTIAL DEVICE TEST PASSED; BATCH TEST WORKFLOW VERIFIED
+**Overall status:** P0 COMPLETE / P1 UI REFRESH IMPLEMENTED IN SOURCE; BUILD AND DEVICE VERIFICATION PENDING
 
-## Product intent snapshot
+## 2026-12-24 — Vietnamese FE/UI refresh (source committed; validation pending)\n\n- Reworked the home screen into a Vietnamese, light, calm multi-tone layout with clearer hierarchy, slightly stronger typography, rounded cards, status pills and subtle gradients.\n- Fixed the permission-revoked UX: the primary action remains enabled and opens Android overlay settings when permission is missing; it starts the overlay only when permission is granted.\n- Reworked the floating panel into a larger, glass-inspired translucent gradient panel with a Dynamic-Island-inspired compact control; bubble size increased to 76dp.\n- Added short alpha/scale entrance animation. The visual treatment is layered translucency, not guaranteed system backdrop blur; this avoids depending on API 31+ blur behavior.\n- Panel drag now works from header, title, description and empty panel space; interactive buttons retain their own click actions.\n- Localized panel, bubble accessibility description, foreground notification and notification action to Vietnamese.\n- No gesture execution, AccessibilityService, persistence or macro features were added. Build and vivo X200s verification are pending.\n\n## Product intent snapshot
 
 Build a local-first Android touch-rotation app with hybrid automatic execution and Pause / Resume / Skip / Stop controls. The app must not inspect game content or internals, read process memory, inject code or modify game files. See RULES.md.
 
