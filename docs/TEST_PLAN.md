@@ -16,22 +16,24 @@
 
 These are user-reported physical-device results. Build success is CI evidence only and is not a substitute for device acceptance.
 
-### Remaining — orientation and safe layout
-1. In portrait, inspect dashboard title, status card, permission card and footer; confirm none are obscured by the camera cutout or system bars.
-2. Start the floating panel and inspect its position and controls.
-3. Rotate to landscape while the panel is visible.
-4. Confirm dashboard content and panel/bubble remain on-screen, controls remain tappable, and no critical content overlaps system UI.
-5. Drag the panel and bubble in landscape; minimize and restore.
-6. Return to portrait and confirm the overlay remains usable.
+### Orientation and safe layout — user-reported PASS
+- [x] Portrait layout and safe placement.
+- [x] Floating panel visibility and positioning.
+- [x] Rotation to landscape while overlay is visible.
+- [x] Dashboard and floating controls remain usable/on-screen.
+- [x] Panel/bubble interaction and minimize/restore in the tested orientation flow.
+- [x] Return to portrait and confirm normal operation.
+
+The user summarized the complete orientation check as okay. Detailed sub-check results above reflect the checklist that was presented and the user's overall PASS response; no independent device telemetry was collected.
 
 ### P1 exit criteria
 - [x] Permission revocation and re-grant lifecycle reported PASS.
-- [ ] Portrait/landscape layout and overlay behavior pass.
-- [ ] Any discovered defects are fixed, built and retested.
-- [ ] Update CURRENT_STATUS, CHANGELOG and ROADMAP in the same session before marking P1 complete.
+- [x] Portrait/landscape layout and overlay behavior reported PASS.
+- [x] No new orientation defect reported.
+- [x] CURRENT_STATUS, CHANGELOG and ROADMAP updated in the same session; P1 marked complete.
 
-## P2 controlled gesture harness — NOT AUTHORIZED YET
-After P1 acceptance only:
+## P2 controlled gesture harness — DESIGN PENDING; IMPLEMENTATION NOT AUTHORIZED
+P1 acceptance is complete. Before implementation, present the P2 design, permission rationale, safety boundaries and acceptance criteria to the user for explicit approval. After approval:
 - Use a dedicated controlled test screen/app.
 - AccessibilityService must request gesture dispatch only (`canPerformGestures=true`).
 - Do not retrieve window content, inspect game UI, subscribe to broad accessibility events, read process memory, inject code or modify game files.
