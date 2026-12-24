@@ -13,14 +13,14 @@
 - [x] One-line permission/status pills with explicit no-wrap constraints
 - [x] Dark glass floating panel with drag indicator and circular icon controls
 - [x] 104×48dp capsule bubble with status dot
-- [x] Android 12+ blur-behind request with translucent fallback
-- [ ] GitHub Actions build validation for the redesign
-- [ ] vivo X200s visual/accessibility/interaction acceptance
+- [x] Translucent glass gradient and fine border without window-level blur
+- [ ] GitHub Actions build validation for the blur-removal fix
+- [ ] vivo X200s visual retest confirms sharp background behind panel and bubble
 - [x] Vietnamese home-screen FE refresh committed (build/device validation pending)
 - [x] Permission-missing primary action remains actionable and opens overlay settings
 - [x] Dark glass panel and 104×48dp capsule bubble source implementation
 - [x] Drag from non-interactive panel areas while preserving button interaction
-- [ ] Verify dark Liquid Glass FE/UI and drag behavior on vivo X200s
+- [ ] Verify dark Liquid Glass FE/UI and drag behavior on vivo X200s, including no background blur
 - [x] Main screen explains the overlay permission and current feature boundary
 - [x] Request overlay permission through Android Settings after explicit user action
 - [x] Foreground service hosts a user-requested overlay
