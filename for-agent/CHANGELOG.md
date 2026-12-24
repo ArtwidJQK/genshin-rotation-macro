@@ -1,3 +1,10 @@
+## 2026-12-24 — P1 orientation acceptance reported PASS; P1 closed
+
+- User completed the final portrait/landscape orientation check on vivo X200s and reported it was okay.
+- Recorded the orientation acceptance as user-reported PASS, including the checklist flow: portrait layout, floating panel, rotation to landscape, on-screen/tappable controls, drag/minimize/restore, and return to portrait.
+- Updated CURRENT_STATUS, ROADMAP and TEST_PLAN; P1 exit criteria are now complete.
+- P1 is closed. P2 Gesture Test Harness has not started; prepare its design and acceptance criteria for user review. Do not implement P2 without explicit user approval.
+
 ## 2026-12-24 — P1 permission lifecycle test reported PASS
 
 - User reports the overlay permission revocation/recovery check completed without issue.
