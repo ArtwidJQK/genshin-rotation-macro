@@ -6,11 +6,11 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,19 +22,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,37 +44,39 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Ink = Color(0xFF172638)
-private val MutedInk = Color(0xFF647487)
-private val Sky = Color(0xFF4B9BC4)
-private val Mint = Color(0xFF70B8A5)
-private val PaleBlue = Color(0xFFE8F2F7)
-private val PaleMint = Color(0xFFEAF5F0)
-private val WarmWhite = Color(0xFFF5F7F8)
+private val Background = Color(0xFF080D16)
+private val SurfaceGlass = Color(0xCC172231)
+private val Accent = Color(0xFF65E6D0)
+private val PrimaryText = Color(0xFFF2F7FA)
+private val SecondaryText = Color(0xFFADB9C8)
+private val BorderGlass = Color(0x2EFFFFFF)
 
-private val AppColors = lightColorScheme(
-    primary = Color(0xFF347FA8),
-    onPrimary = Color.White,
-    secondary = Color(0xFF4C9C8A),
-    onSecondary = Color.White,
-    background = WarmWhite,
-    onBackground = Ink,
-    surface = Color.White,
-    onSurface = Ink,
-    surfaceVariant = PaleBlue,
-    onSurfaceVariant = Color(0xFF385268),
-    outline = Color(0xFFD4E0E7)
+private val AppColors = darkColorScheme(
+    primary = Accent,
+    onPrimary = Color(0xFF06201D),
+    secondary = Color(0xFF8CBFC5),
+    onSecondary = Color(0xFF0A1C22),
+    background = Background,
+    onBackground = PrimaryText,
+    surface = SurfaceGlass,
+    onSurface = PrimaryText,
+    surfaceVariant = Color(0xFF202C3B),
+    onSurfaceVariant = SecondaryText,
+    outline = Color(0xFF465464)
 )
 
 class MainActivity : ComponentActivity() {
     private var overlayPermissionGranted by mutableStateOf(false)
+    private var overlayRunning by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         overlayPermissionGranted = Settings.canDrawOverlays(this)
+        overlayRunning = OverlayService.isRunning
 
         setContent {
             MaterialTheme(
@@ -86,36 +84,30 @@ class MainActivity : ComponentActivity() {
                 typography = MaterialTheme.typography.copy(
                     headlineLarge = MaterialTheme.typography.headlineLarge.copy(
                         fontFamily = FontFamily.SansSerif,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.4).sp
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = (-0.45).sp
                     ),
-                    headlineMedium = MaterialTheme.typography.headlineMedium.copy(
-                        fontFamily = FontFamily.SansSerif,
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    titleLarge = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    headlineMedium = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium),
+                    titleLarge = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
                     titleMedium = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                     bodyLarge = MaterialTheme.typography.bodyLarge.copy(
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.Normal,
                         lineHeight = 23.sp
                     ),
-                    bodyMedium = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp)
+                    bodyMedium = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = FontFamily.SansSerif,
+                        fontWeight = FontWeight.Normal,
+                        lineHeight = 20.sp
+                    )
                 )
             ) {
-                Surface(modifier = Modifier.fillMaxSize(), color = WarmWhite) {
-                    P1HomeScreen(
+                Surface(modifier = Modifier.fillMaxSize(), color = Background) {
+                    DashboardScreen(
                         overlayPermissionGranted = overlayPermissionGranted,
-                        onRequestPermission = { openOverlaySettings() },
-                        onPrimaryAction = {
-                            if (Settings.canDrawOverlays(this)) {
-                                startOverlay()
-                            } else {
-                                overlayPermissionGranted = false
-                                openOverlaySettings()
-                            }
-                        },
-                        onStopOverlay = { stopService(Intent(this, OverlayService::class.java)) }
+                        overlayRunning = overlayRunning,
+                        onPermissionClick = { openOverlaySettings() },
+                        onToggleOverlay = { toggleOverlay() }
                     )
                 }
             }
@@ -125,17 +117,25 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         overlayPermissionGranted = Settings.canDrawOverlays(this)
+        overlayRunning = OverlayService.isRunning
     }
 
     private fun openOverlaySettings() {
-        val intent = Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:$packageName")
+        startActivity(
+            Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
         )
-        startActivity(intent)
     }
 
-    private fun startOverlay() {
+    private fun toggleOverlay() {
+        if (overlayRunning || OverlayService.isRunning) {
+            stopService(Intent(this, OverlayService::class.java))
+            overlayRunning = false
+            return
+        }
+
         if (!Settings.canDrawOverlays(this)) {
             overlayPermissionGranted = false
             openOverlaySettings()
@@ -144,22 +144,27 @@ class MainActivity : ComponentActivity() {
 
         try {
             startForegroundService(Intent(this, OverlayService::class.java))
+            overlayRunning = true
         } catch (_: Exception) {
-            // Keep the screen usable if Android or the device vendor rejects startup.
+            overlayRunning = OverlayService.isRunning
         }
     }
 }
 
 @Composable
-private fun P1HomeScreen(
+private fun DashboardScreen(
     overlayPermissionGranted: Boolean,
-    onRequestPermission: () -> Unit,
-    onPrimaryAction: () -> Unit,
-    onStopOverlay: () -> Unit
+    overlayRunning: Boolean,
+    onPermissionClick: () -> Unit,
+    onToggleOverlay: () -> Unit
 ) {
-    val statusScale by animateFloatAsState(
-        targetValue = if (overlayPermissionGranted) 1f else 0.985f,
-        label = "permission-status"
+    val glowAlpha by animateFloatAsState(
+        targetValue = if (overlayRunning) 0.20f else 0.09f,
+        label = "ambient-glow"
+    )
+    val accent by animateColorAsState(
+        targetValue = if (overlayRunning) Accent else Color(0xFF7E91A5),
+        label = "status-accent"
     )
 
     Box(
@@ -167,222 +172,292 @@ private fun P1HomeScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFFEAF3F7), WarmWhite, Color(0xFFF0F5F2))
+                    listOf(Color(0xFF101A2A), Background, Color(0xFF0B111D))
                 )
             )
     ) {
+        Box(
+            Modifier
+                .size(300.dp)
+                .align(Alignment.TopEnd)
+                .alpha(glowAlpha)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color(0xFF36B9C8), Color(0x0036B9C8))
+                    ),
+                    CircleShape
+                )
+        )
+        Box(
+            Modifier
+                .size(260.dp)
+                .align(Alignment.BottomStart)
+                .alpha(0.08f)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color(0xFF6A63C8), Color(0x006A63C8))
+                    ),
+                    CircleShape
+                )
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+                .padding(horizontal = 22.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        "ROTATION MACRO",
-                        color = MutedInk,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.8.sp
-                    )
-                    Text(
-                        "Bảng điều khiển",
-                        color = Ink,
-                        fontSize = 27.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.5).sp
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .shadow(8.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(listOf(Color(0xFF77B7C9), Color(0xFF78BCA8)))
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("G", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                }
+                Text(
+                    "Rotation Macro",
+                    color = PrimaryText,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-0.6).sp
+                )
+                GlassPill(text = "P1", tint = Accent, horizontalPadding = 14)
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF24465D), Color(0xFF347D91), Color(0xFF5B9F9A))
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = 22
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(17.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Box(
+                            Modifier
+                                .size(9.dp)
+                                .shadow(8.dp, CircleShape, ambientColor = accent, spotColor = accent)
+                                .clip(CircleShape)
+                                .background(accent)
                         )
-                    )
-                    .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFB9E7D8)))
+                        Text(
+                            if (overlayRunning) "BẢNG NỔI ĐANG HOẠT ĐỘNG" else "BẢNG NỔI ĐANG TẮT",
+                            color = SecondaryText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 1.05.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+
                     Text(
-                        "GIAI ĐOẠN P1 · BẢNG NỔI",
-                        color = Color(0xFFD8EEF0),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.1.sp
+                        if (overlayRunning) "Đang hiển thị" else "Sẵn sàng",
+                        color = PrimaryText,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = (-0.7).sp
                     )
-                }
-                Text(
-                    "Gọn gàng trên màn hình.\nSẵn sàng khi bạn cần.",
-                    color = Color.White,
-                    fontSize = 23.sp,
-                    lineHeight = 30.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    "Điều khiển nổi có thể di chuyển giữa các ứng dụng. Tính năng tự động chạm chưa được triển khai.",
-                    color = Color(0xFFE0EFF0),
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    InfoPill("THIẾT KẾ NHẸ")
-                    InfoPill("CHƯA TỰ ĐỘNG HÓA")
+
+                    Text(
+                        if (overlayRunning) {
+                            "Bảng điều khiển nổi đang nằm trên màn hình."
+                        } else if (overlayPermissionGranted) {
+                            "Bật bảng nổi khi bạn cần truy cập nhanh."
+                        } else {
+                            "Cấp quyền hiển thị để sử dụng bảng nổi."
+                        },
+                        color = SecondaryText,
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(58.dp)
+                            .shadow(
+                                if (overlayRunning) 12.dp else 4.dp,
+                                CircleShape,
+                                ambientColor = Accent.copy(alpha = 0.22f),
+                                spotColor = Accent.copy(alpha = 0.22f)
+                            )
+                            .clip(CircleShape)
+                            .background(
+                                if (overlayRunning) {
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF397F7C), Color(0xFF65E6D0))
+                                    )
+                                } else {
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF263747), Color(0xFF34495B))
+                                    )
+                                }
+                            )
+                            .border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
+                            .clickable(onClick = onToggleOverlay)
+                            .padding(horizontal = 22.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                if (overlayRunning) "Ⅱ" else "＋",
+                                color = Color.White,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Normal
+                            )
+                            Text(
+                                when {
+                                    overlayRunning -> "Tắt bảng nổi"
+                                    overlayPermissionGranted -> "Bật bảng nổi"
+                                    else -> "Cấp quyền & bật bảng nổi"
+                                },
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
 
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize()
-                    .scaleCompat(statusScale),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, Color(0xFFDCE7EB)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = 18
             ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Quyền hiển thị trên ứng dụng khác", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                        StatusPill(overlayPermissionGranted)
-                    }
-                    Text(
-                        if (overlayPermissionGranted) {
-                            "Đã cấp quyền. Bạn có thể bật bảng điều khiển nổi."
-                        } else {
-                            "Chưa cấp quyền. Android cần quyền này để hiển thị bảng nổi trên ứng dụng khác."
-                        },
-                        color = MutedInk,
-                        fontSize = 13.sp,
-                        lineHeight = 20.sp
-                    )
-                    OutlinedButton(
-                        onClick = onRequestPermission,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Color(0xFFB9D0DC))
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            if (overlayPermissionGranted) "Kiểm tra quyền trong Cài đặt" else "Mở Cài đặt để cấp quyền",
+                            "Quyền hiển thị",
+                            color = PrimaryText,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Medium
                         )
+                        GlassPill(
+                            text = if (overlayPermissionGranted) "ĐÃ CẤP" else "CHƯA CẤP",
+                            tint = if (overlayPermissionGranted) Accent else Color(0xFFFFC17D),
+                            horizontalPadding = 12
+                        )
+                    }
+
+                    Text(
+                        if (overlayPermissionGranted) {
+                            "Ứng dụng được phép hiển thị bảng nổi."
+                        } else {
+                            "Cần cấp quyền trong Cài đặt Android để bật bảng nổi."
+                        },
+                        color = SecondaryText,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White.copy(alpha = 0.045f))
+                            .border(1.dp, BorderGlass, RoundedCornerShape(16.dp))
+                            .clickable(onClick = onPermissionClick)
+                            .padding(horizontal = 14.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (overlayPermissionGranted) "Mở cài đặt quyền" else "Cấp quyền hiển thị",
+                            color = PrimaryText,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text("›", color = SecondaryText, fontSize = 25.sp, lineHeight = 25.sp)
                     }
                 }
             }
 
-            Button(
-                onClick = onPrimaryAction,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (overlayPermissionGranted) Color(0xFF347FA8) else Color(0xFF4D948D)
-                ),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(Color.White.copy(alpha = 0.035f))
+                    .border(1.dp, BorderGlass, RoundedCornerShape(15.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Accent))
                 Text(
-                    if (overlayPermissionGranted) "Bật bảng điều khiển nổi" else "Cấp quyền để bật bảng nổi",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
+                    "P1 · Giao diện & bảng nổi",
+                    color = SecondaryText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
+                    maxLines = 1,
+                    softWrap = false
                 )
-            }
-
-            OutlinedButton(
-                onClick = onStopOverlay,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, Color(0xFFD5E0E5))
-            ) {
-                Text("Tắt bảng điều khiển nổi", color = Color(0xFF536779), fontWeight = FontWeight.Medium)
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = PaleMint)
-            ) {
-                Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Lộ trình hiện tại", color = Color(0xFF326E62), fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Hoàn thiện giao diện và trải nghiệm sử dụng trước. Sau đó tiếp tục kiểm thử P1, rồi mới chuyển sang bộ kiểm thử thao tác ở P2.",
-                        color = Color(0xFF54756E),
-                        fontSize = 13.sp,
-                        lineHeight = 20.sp
-                    )
-                }
+                Spacer(Modifier.weight(1f))
+                Text("P2 tiếp theo", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
             }
 
             Text(
-                "Bản thử nghiệm · Chưa thực hiện thao tác chạm hoặc giữ trong trò chơi.",
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                color = MutedInk.copy(alpha = 0.8f),
+                "Bản thử nghiệm · Chưa có thao tác tự động trong trò chơi.",
+                color = SecondaryText.copy(alpha = 0.78f),
                 fontSize = 11.sp,
-                lineHeight = 17.sp
+                lineHeight = 16.sp,
+                modifier = Modifier.padding(bottom = 8.dp)
             )
         }
     }
 }
 
 @Composable
-private fun InfoPill(text: String) {
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.15f))
-            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-    ) {
-        Text(text, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
-    }
+private fun GlassCard(
+    modifier: Modifier = Modifier,
+    contentPadding: Int,
+    content: @Composable () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .shadow(18.dp, RoundedCornerShape(27.dp), ambientColor = Accent.copy(alpha = 0.045f))
+            .clip(RoundedCornerShape(27.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xD91F2D3D), Color(0xCC141F2D), Color(0xD91C2938))
+                )
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(27.dp))
+            .padding(contentPadding.dp),
+        content = { content() }
+    )
 }
 
 @Composable
-private fun StatusPill(granted: Boolean) {
-    Box(
+private fun GlassPill(text: String, tint: Color, horizontalPadding: Int) {
+    Row(
         modifier = Modifier
             .clip(CircleShape)
-            .background(if (granted) PaleMint else Color(0xFFFFF2E4))
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .background(tint.copy(alpha = 0.12f))
+            .border(1.dp, tint.copy(alpha = 0.34f), CircleShape)
+            .padding(horizontal = horizontalPadding.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(tint))
         Text(
-            if (granted) "ĐÃ CẤP" else "CHƯA CẤP",
-            color = if (granted) Color(0xFF347A68) else Color(0xFF9A6A35),
+            text = text,
+            color = tint,
             fontSize = 10.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip
         )
     }
 }
-
-private fun Modifier.scaleCompat(scale: Float): Modifier = this.then(
-    Modifier.alpha(scale)
-)
