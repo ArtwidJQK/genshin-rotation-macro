@@ -1,4 +1,4 @@
-# Technical Specification — v0.1
+# Technical Specification — v0.2
 
 ## Product
 
@@ -16,8 +16,23 @@ Android app for creating and executing user-authored screen-touch sequences thro
 - Presentation: Jetpack Compose screens and floating controls.
 - Domain: rotation models, validation, execution state machine.
 - Data: local persistence and JSON import/export (later milestone).
+- Overlay: a dedicated foreground service hosting a WindowManager application-overlay window.
 - Automation adapter: AccessibilityService gesture dispatcher (later milestone).
-- Overlay: compact draggable floating controller (later milestone).
+
+## P1 overlay design
+
+- The app explains the permission before opening Android's overlay-permission Settings page.
+- The user explicitly grants `SYSTEM_ALERT_WINDOW`; the app checks it with `Settings.canDrawOverlays()`.
+- The user explicitly starts the overlay from the visible Activity.
+- The overlay service uses `TYPE_APPLICATION_OVERLAY`, a non-focusable and non-touch-modal window, so it handles touches inside its own visible bounds while allowing touches outside those bounds to reach the underlying app.
+- The panel has a draggable header, a Minimize action, a Close action, and a compact draggable bubble that can be tapped to expand.
+- A persistent notification exposes a Stop action. Stopping the service removes the overlay.
+- Permission revocation or window attachment failure stops the service safely.
+- No gesture dispatch or macro execution is present in P1.
+
+### Foreground-service note
+
+For API 34+, the service declares the `specialUse` foreground-service type, its required permission, and a service-level subtype explaining the user-requested floating control panel. This type is intended for valid use cases not covered by other types and may be reviewed under Google Play policy if the app is distributed through Play. Sideload build success does not establish Play approval.
 
 ## Rotation model
 
@@ -28,8 +43,9 @@ Initial action types:
 - HOLD
 
 Coordinates are normalized against a calibrated game viewport:
-xNormalized = x / viewportWidth
-yNormalized = y / viewportHeight
+
+`xNormalized = x / viewportWidth`
+`yNormalized = y / viewportHeight`
 
 The calibration profile must record viewport dimensions, orientation, and relevant display insets. A mismatch must block execution or require recalibration.
 

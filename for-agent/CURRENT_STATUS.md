@@ -2,8 +2,8 @@
 
 **Last updated:** 2026-12-24  
 **Repository:** [ArtwidJQK/genshin-rotation-macro](https://github.com/ArtwidJQK/genshin-rotation-macro)  
-**Current milestone:** P0 — Bootstrap COMPLETE; P1 — App Shell & Floating Overlay is next  
-**Overall status:** P0 COMPLETE / P1 NOT STARTED
+**Current milestone:** P1 — App Shell & Floating Overlay  
+**Overall status:** P0 COMPLETE / P1 IMPLEMENTED IN CODE; CI AND DEVICE VALIDATION PENDING
 
 ## Product intent snapshot
 
@@ -11,65 +11,69 @@ Build a local-first Android touch-rotation app with hybrid automatic execution a
 
 ## Verified repository state
 
-The default branch contains:
-- Root Gradle project configuration and app module configuration.
-- Minimal Android manifest.
-- Minimal Jetpack Compose MainActivity placeholder.
-- GitHub Actions workflow at `.github/workflows/android-build.yml`.
-- Technical specification, roadmap and test plan.
-- Agent handoff documentation in `for-agent/`.
+P0 is complete: the user downloaded, installed and opened the debug APK on vivo X200s. The P0 placeholder screen was displayed.
 
-The current MainActivity is only a P0 placeholder. Overlay, AccessibilityService gesture dispatch, rotation editor, execution engine, persistence and calibration are **not implemented**.
+P1 implementation has been committed in source:
+- Compose home screen with overlay-permission explanation and explicit Settings handoff.
+- Overlay foreground service using `TYPE_APPLICATION_OVERLAY`.
+- Draggable expanded panel and minimized draggable bubble.
+- Minimize, expand, Close, and notification Stop actions.
+- Overlay window is non-focusable and non-touch-modal; touches outside its visible bounds are intended to pass through.
+- Foreground service declares `specialUse` on API 34+ with a subtype describing the user-requested floating controls.
 
-## P0 checklist
+**Not yet verified:** GitHub Actions build for the P1 commit, runtime permission flow, overlay rendering/dragging, pass-through touch behavior, service lifecycle and vivo X200s compatibility.
 
-- [x] Android project skeleton committed.
-- [x] Minimal Compose placeholder screen committed.
-- [x] GitHub Actions debug-build workflow committed.
-- [x] Cloud build confirmed successful. User reports 15/15 runs succeeded; latest run #15 was independently checked and concluded SUCCESS.
-- [x] APK artifact upload confirmed. Run #15 artifact `genshin-rotation-macro-debug` exists, is approximately 8.6 MB, and had not expired when checked.
-- [x] User downloaded, installed and opened the APK on vivo X200s; user reported the displayed P0 placeholder screen.
+## P0 evidence
 
-**P0 result: COMPLETE.** This confirms build, artifact availability and basic installation/launch only. It does not confirm overlay, gesture dispatch, macro execution or device compatibility for those future features.
+- Latest checked P0 run: Android Build #15, run ID `51592542555`, commit `9903fe2d79454f65e417b4c387e091d680393244`, conclusion `success`.
+- Latest checked P0 artifact: `genshin-rotation-macro-debug`, artifact ID `17771165961`, approximately 8.6 MB.
+- User confirmed install and launch on vivo X200s.
 
-## Build and device evidence
+## P1 files changed
 
-- Latest checked run: Android Build #15, run ID `51592542555`, commit `9903fe2d79454f65e417b4c387e091d680393244`, conclusion `success`.
-- Latest checked artifact: `genshin-rotation-macro-debug`, artifact ID `17771165961`, approximately 8.6 MB, not expired at time of check.
-- Device result: user confirms APK opened on vivo X200s and displayed:
-  - “Genshin Rotation Macro”
-  - “P0 project bootstrap”
-  - “The app shell is ready. Overlay controls and macro execution are not implemented yet.”
-  - “Coming in next milestone”
-- The “Coming in next milestone” text is currently static placeholder copy, not an interactive button. No action is expected when tapped.
+- `app/src/main/java/com/artwidj/genshinmacro/MainActivity.kt`
+- `app/src/main/java/com/artwidj/genshinmacro/OverlayService.kt` (new)
+- `app/src/main/AndroidManifest.xml`
+- `docs/TECHNICAL_SPEC.md`
+- `docs/ROADMAP.md`
+- `docs/TEST_PLAN.md`
 
 ## Implemented vs not implemented
 
 | Capability | State |
 |---|---|
-| Android Gradle project skeleton | COMMITTED; cloud build successful |
-| Compose placeholder activity | COMMITTED; opened by user on vivo X200s |
-| GitHub Actions debug build | 15 successful runs user-reported; latest #15 independently verified |
-| Debug APK artifact | Upload independently verified on run #15; user downloaded and installed |
-| Floating overlay | NOT IMPLEMENTED |
+| Android project skeleton and Compose activity | IMPLEMENTED |
+| P0 cloud build, APK artifact, user install/launch | COMPLETE |
+| P1 overlay permission onboarding | IMPLEMENTED; not device-tested |
+| P1 foreground overlay service | IMPLEMENTED; CI/device verification pending |
+| Draggable expanded panel and minimized bubble | IMPLEMENTED; device verification pending |
+| Touch pass-through outside overlay bounds | CONFIGURED; device verification pending |
 | Accessibility gesture service | NOT IMPLEMENTED |
 | TAP / HOLD dispatcher | NOT IMPLEMENTED |
 | Hybrid state machine | SPECIFIED ONLY |
-| Rotation editor | NOT IMPLEMENTED |
-| Local rotation persistence | NOT IMPLEMENTED |
+| Rotation editor and local persistence | NOT IMPLEMENTED |
 | Coordinate calibration | SPECIFIED ONLY |
-| P1 implementation | NOT STARTED |
 
 ## Known environment constraints
 
 - User develops from a vivo X200s phone using Chrome and GitHub.
 - Assume no functioning laptop or local Android Studio.
-- Prefer GitHub Actions for builds and browser-based instructions.
+- Prefer GitHub Actions for cloud builds and browser-based instructions.
 
-## Next milestone
+## P1 acceptance checklist
 
-P1 — App Shell & Floating Overlay. Before implementation, follow the roadmap and obtain user authorization for the P1 scope. Keep P1 limited to permission onboarding, overlay UI and lifecycle; do not add gesture dispatch in P1.
+- [ ] GitHub Actions build passes for the P1 commit.
+- [ ] User installs the new APK on vivo X200s.
+- [ ] Overlay permission onboarding and return flow work.
+- [ ] Panel appears, drags, minimizes, expands and closes.
+- [ ] Notification Stop action works.
+- [ ] Touches outside overlay bounds reach the underlying app.
+- [ ] Permission revocation and service lifecycle fail safely.
 
-## Handoff instruction
+## Scope boundary
 
-P0 is closed. Read `MASTER_PLAN.md`, `RULES.md` and the technical specification before proposing or implementing P1. Do not claim any unimplemented capability is available.
+P1 contains no AccessibilityService, gesture dispatch, TAP/HOLD execution, rotation editor or game-specific integration. Do not add these before P1 acceptance.
+
+## Next action
+
+Wait for the P1 GitHub Actions run. If it passes, guide the user to download the new artifact and execute the P1 device test checklist. Do not mark P1 complete based on CI alone.

@@ -4,12 +4,21 @@
 - App installs and launches.
 - Home screen renders without crash.
 - GitHub Actions produces a debug APK artifact.
+- User confirms launch on vivo X200s.
 
-## P1
-- Overlay permission denied: app explains and remains usable.
-- Overlay permission granted: overlay appears.
-- Overlay can be moved and dismissed.
-- Overlay controls do not accidentally block unrelated screen regions.
+## P1 — App shell and overlay
+- Overlay permission denied: app explains why permission is needed and remains usable.
+- Permission grant: returning from Settings updates the permission status without restarting the app.
+- Show panel: user action starts the foreground service and displays the panel.
+- Drag header: panel moves and remains within the visible display bounds.
+- Minimize: panel becomes a compact bubble.
+- Expand: tapping the bubble restores the panel.
+- Close: removes the overlay and stops the service.
+- Notification Stop action: removes the overlay and stops the service.
+- Touch outside overlay bounds: underlying app receives the touch.
+- Permission revoked while app is running: app disables Show until permission is restored; service must stop safely if it next attempts to create a window.
+- Repeated Show taps: no duplicate overlay windows or crash.
+- App process/service lifecycle: no automatic restart or hidden overlay after process death.
 
 ## P2
 - Accessibility service disabled: execution cannot start.

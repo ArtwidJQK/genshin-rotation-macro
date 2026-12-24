@@ -2,16 +2,25 @@
 
 ## P0 — Bootstrap
 - [x] Android project skeleton
-- [x] Compose home screen
+- [x] Compose placeholder home screen
 - [x] GitHub Actions debug build workflow
-- [ ] Confirm first successful cloud build
-- [ ] Install APK on Vivo X200s
+- [x] Confirm successful cloud build and downloadable APK artifact
+- [x] User installs and opens APK on vivo X200s
 
-## P1 — Overlay prototype
-- [ ] Explain and request overlay permission
-- [ ] Compact draggable overlay
-- [ ] Foreground-service lifecycle review for target Android version
-- [ ] Overlay does not intercept game touch outside its controls
+## P1 — App shell and floating overlay
+- [x] Main screen explains the overlay permission and current feature boundary
+- [x] Request overlay permission through Android Settings after explicit user action
+- [x] Foreground service hosts a user-requested overlay
+- [x] Draggable expanded panel and minimized bubble
+- [x] Close overlay and stop foreground service
+- [x] Restrict overlay touch handling to its own window bounds
+- [ ] Build succeeds on GitHub Actions
+- [ ] User verifies permission flow and overlay behavior on vivo X200s
+- [ ] Verify touches outside overlay pass through to the app underneath
+- [ ] Verify permission revocation and app/service lifecycle behavior
+
+P1 implementation note:
+- The overlay service uses Android's `specialUse` foreground-service type on API 34+ because the overlay must remain available after the Activity leaves the foreground. The subtype is explicitly documented in the manifest. Play distribution would require separate foreground-service policy review.
 
 ## P2 — Gesture test harness
 - [ ] Dedicated test screen/app target
