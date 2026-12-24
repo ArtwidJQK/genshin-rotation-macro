@@ -6,6 +6,7 @@
 - Device-test batch: open Actions → Android Build → Run workflow on main. Wait for conclusion SUCCESS, then download the artifact named genshin-rotation-macro-test-batch-run-<run number>. Retention is 30 days.
 - Use one manually dispatched APK for a consolidated device-test session. Record the workflow run URL, run number, commit SHA and artifact name with the results.
 - Report PASS / FAIL / NOT TESTED for each applicable checklist item, with a short observation for each failure.
+- Workflow validation evidence (2026-12-24): push Build #29 (run ID `51600337264`) SUCCESS with APK upload correctly skipped; manual Build #30 (run ID `51601174010`) SUCCESS with APK upload successful. Artifact: `genshin-rotation-macro-test-batch-run-30`, ID `17774277449`, SHA-256 `9421f82a22f5dac3ce77b3d90b569e1f25290f6d72eccc8497253f6a144eecd8`, expires 2027-01-23 14:08:15 UTC.
 
 
 ## P0
