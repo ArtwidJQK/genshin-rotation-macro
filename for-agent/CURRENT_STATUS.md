@@ -3,7 +3,7 @@
 **Last updated:** 2026-12-24  
 **Repository:** [ArtwidJQK/genshin-rotation-macro](https://github.com/ArtwidJQK/genshin-rotation-macro)  
 **Current milestone:** P1 — App Shell & Floating Overlay  
-**Overall status:** P0 COMPLETE / P1 CORE INTERACTIONS USER-TESTED PASS; BLUR REGRESSION FIX COMMITTED; REBUILD AND VISUAL RETEST PENDING
+**Overall status:** P0 COMPLETE / P1 CORE INTERACTIONS AND BLUR-REGRESSION RETEST USER-REPORTED PASS; REMAINING ACCEPTANCE ITEMS TRACKED
 
 ## 2026-12-24 — Dark Liquid Glass redesign (source committed; validation pending)
 
@@ -25,8 +25,15 @@
 - Source inspection identified the direct cause: `FLAG_BLUR_BEHIND` with `setBlurBehindRadius(dp(22))` on the application overlay window. This requests blur of content behind the overlay window, not a blur clipped to the panel surface; it can therefore affect a much larger region than intended. No explicit background dim amount was configured.
 - Fix committed: removed blur-behind flag/radius and the now-unneeded OEM retry path. The translucent navy gradient, fine border, elevation, panel/bubble geometry, non-focusable/non-touch-modal flags and all existing interactions remain unchanged.
 - Fix commit: `7c13e09e9d2723ce90f3522213ff0b2c61823814`.
-- P1 is not complete yet: the corrected source must pass GitHub Actions, then a newly dispatched APK must be installed and visually retested. Confirm the app behind both expanded panel and GRM bubble remains sharp, and repeat touch pass-through.
+- User subsequently confirmed the corrected build is now visually acceptable ("ok ổn r"). Treat the reported broad-background blur regression as resolved on the tested device build.
+- Android Build #42 (run ID `51614500413`) completed SUCCESS for the blur-removal commit. The user-reported device result is separate from this CI evidence.
 - Do not reintroduce window-level blur-behind. If local blur is reconsidered later, it must be clipped strictly to the panel surface and independently tested on OriginOS.
+
+## P1 latest user acceptance update
+
+- User reports all six previously requested interaction checks pass on vivo X200s.
+- User confirms the blur-removal build is now visually acceptable; the reported full-background blur is considered resolved for the tested build.
+- Build #42 push validation passed. P1 remaining checklist items (if any) are tracked below; do not infer untested landscape or permission-revocation behavior.
 
 ## Product intent snapshot
 
