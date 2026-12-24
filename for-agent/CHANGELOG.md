@@ -1,3 +1,11 @@
+## 2026-12-24 — P1 handoff and acceptance checklist reconciled
+
+- Reconciled stale contradictory P1 entries in CURRENT_STATUS, ROADMAP and TEST_PLAN.
+- Recorded the six core interaction checks and blur-removal visual retest as user-reported PASS on vivo X200s; kept Android Build #42 as separate CI evidence.
+- Clarified that Build #42 is push validation, not a manual APK artifact upload.
+- Reduced remaining P1 device acceptance to overlay permission revocation/re-grant lifecycle and portrait/landscape behavior.
+- P1 remains open; P2 is not started or authorized until the remaining P1 checks pass.
+
 ## 2026-12-24 — P1 blur regression retest accepted by user
 
 - User confirmed the blur-removal build is now acceptable on device ("ok ổn r").
