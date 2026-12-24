@@ -94,7 +94,6 @@ class OverlayService : Service() {
     private fun showOverlay(collapsed: Boolean) {
         removeOverlay()
 
-        val blurSupportedByApi = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         val params = WindowManager.LayoutParams(
             if (collapsed) dp(104) else dp(286),
             if (collapsed) dp(48) else WindowManager.LayoutParams.WRAP_CONTENT,
@@ -107,10 +106,6 @@ class OverlayService : Service() {
             gravity = Gravity.TOP or Gravity.START
             x = currentX
             y = currentY
-            if (blurSupportedByApi) {
-                flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                setBlurBehindRadius(dp(22))
-            }
         }
 
         val view = if (collapsed) createBubble() else createPanel()
@@ -118,20 +113,7 @@ class OverlayService : Service() {
             windowManager.addView(view, params)
             true
         } catch (_: Exception) {
-            if (blurSupportedByApi) {
-                // Some OEM builds do not allow blur-behind for application overlays.
-                // Retry with the translucent glass surface and no blur flag.
-                params.flags = params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
-                params.setBlurBehindRadius(0)
-                try {
-                    windowManager.addView(view, params)
-                    true
-                } catch (_: Exception) {
-                    false
-                }
-            } else {
-                false
-            }
+            false
         }
 
         if (!attached) {
