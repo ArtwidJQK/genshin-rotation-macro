@@ -1,5 +1,16 @@
 # Agent Handoff Changelog
 
+## 2026-12-24 — P1 device observations recorded; portrait safe-inset correction
+
+- User confirmed on vivo X200s: overlay permission Granted; app launches without crashing; expanded floating panel appears with P1 placeholder copy and Minimize/Close controls; panel can be shown and hidden.
+- User observed an active background service in the OriginOS Control Center/notification shade while the overlay is active.
+- User reported that the front camera/display cutout obscures part of the app text in portrait orientation. Landscape has not been tested.
+- Updated MainActivity Compose content to apply `safeDrawingPadding()` before the existing 24dp content padding, so app content should avoid display cutouts and system-bar unsafe areas.
+- This layout correction is source-level only until GitHub Actions succeeds and the new APK is checked on the physical device.
+- Drag, minimize/restore, notification Stop, touch pass-through, permission revocation, lifecycle, and landscape behavior remain unverified. P1 is not complete.
+
+
+
 ## 2026-12-24 — P1 overlay prototype implemented; validation pending
 
 - Replaced the P0 placeholder screen with a P1 home screen that explains overlay permission and provides explicit Grant / Show / Stop actions.
