@@ -14,10 +14,14 @@
 - [x] Draggable expanded panel and minimized bubble
 - [x] Close overlay and stop foreground service
 - [x] Restrict overlay touch handling to its own window bounds
-- [ ] Build succeeds on GitHub Actions
-- [ ] User verifies permission flow and overlay behavior on vivo X200s
+- [x] Original P1 build succeeds on GitHub Actions
+- [x] User confirms permission Granted, app launch without crash, and panel appearance on vivo X200s
+- [ ] Build and verify portrait safe-inset correction
+- [ ] User verifies remaining overlay interactions on vivo X200s
 - [ ] Verify touches outside overlay pass through to the app underneath
 - [ ] Verify permission revocation and app/service lifecycle behavior
+
+P1 device observation: the user reports that portrait app text is partly obscured by the front camera/display cutout. MainActivity has been updated with Compose safeDrawingPadding(); the next build must verify the correction. Landscape remains untested.
 
 P1 implementation note:
 - The overlay service uses Android's `specialUse` foreground-service type on API 34+ because the overlay must remain available after the Activity leaves the foreground. The subtype is explicitly documented in the manifest. Play distribution would require separate foreground-service policy review.
