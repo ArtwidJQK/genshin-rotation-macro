@@ -15,20 +15,30 @@
 - A manually dispatched GitHub Actions test batch produces a debug APK artifact.
 - User confirms launch on vivo X200s.
 
-## P1 — App shell and overlay\n- Verify all user-facing app, overlay, bubble and notification text is Vietnamese.\n- Revoke overlay permission: primary action remains enabled and opens the correct Android overlay-permission settings page; it must not attempt to create an overlay until permission is granted.\n- Grant permission and return: status updates and primary action starts the floating panel.\n- Verify the redesigned light multi-tone home screen, typography, safe insets, scrolling and landscape layout.\n- Verify glass-inspired overlay appearance and entrance animation on vivo X200s; confirm no visible stutter.\n- Verify the 96×56dp bubble is easy to see and tap.\n- Drag from header, title, description and blank panel area; verify Minimize and Đóng remain clickable.\n- Verify touch pass-through, minimize/expand, Close and notification Stop.\n\n## P1 — App shell and overlay
+## P1 — App shell and overlay
+- Verify all user-facing app, overlay, bubble and notification text is Vietnamese.
+- Revoke overlay permission: primary action remains enabled and opens the correct Android overlay-permission settings page; it must not attempt to create an overlay until permission is granted.
+- Grant permission and return: status updates and primary action starts the floating panel.
+- Verify the dark Liquid Glass dashboard, typography, safe insets, scrolling and landscape layout. Check legibility/contrast on the dark glass surfaces.
+- Verify dark translucent panel, blur-behind when supported, translucent fallback, fine border and entrance animation on vivo X200s; confirm no visible stutter.
+- Verify the 104×48dp capsule bubble is easy to see, drag and tap.
+- Drag from handle, title and blank panel area; verify circular Minimize and Close icon buttons remain clickable.
+- Verify touch pass-through, minimize/expand, Close and notification Stop.
+
+## P1 — App shell and overlay
 - User-reported on vivo X200s: permission Granted; app launches without crash; expanded panel appears; panel can be shown and hidden; OriginOS indicates an active background service.
 - User-reported issue: portrait app text is partly obscured by the front camera/display cutout; landscape not tested.
 - MainActivity applies `safeDrawingPadding()` to avoid unsafe display areas. Android Build #19 passed for the source correction; verify the corrected layout using the selected manual batch APK.
 - Overlay permission denied: app explains why permission is needed and remains usable.
 - Permission grant: returning from Settings updates the permission status without restarting the app.
 - Show panel: user action starts the foreground service and displays the panel.
-- Drag header: panel moves and remains within the visible display bounds. (Pending device verification.)
+- Drag handle/title/blank panel area: panel moves and remains within the visible display bounds. (Pending device verification.)
 - Minimize: panel becomes a compact bubble. (Pending device verification.)
 - Expand: tapping the bubble restores the panel. (Pending device verification.)
 - Close: removes the overlay and stops the service.
 - Notification Stop action: removes the overlay and stops the service.
 - Touch outside overlay bounds: underlying app receives the touch.
-- Permission revoked while app is running: app disables Show until permission is restored; service must stop safely if it next attempts to create a window.
+- Permission revoked while app is running: app keeps the contextual action available and routes to overlay-permission Settings; it must not attempt to create an overlay until permission is restored; service must stop safely if it next attempts to create a window.
 - Repeated Show taps: no duplicate overlay windows or crash.
 - App process/service lifecycle: no automatic restart or hidden overlay after process death.
 
