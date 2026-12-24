@@ -1,3 +1,11 @@
+## 2026-12-24 — P1 blur regression retest accepted by user
+
+- User confirmed the blur-removal build is now acceptable on device ("ok ổn r").
+- The previously reported broad blur behind the expanded panel / GRM bubble is treated as resolved for the tested build.
+- Android Build #42 (run ID `51614500413`) completed SUCCESS for source commit `7c13e09e9d2723ce90f3522213ff0b2c61823814`.
+- Together with the user's earlier report that all six interaction checks passed, the core P1 interaction and visual-regression retests are user-reported PASS.
+- Do not reintroduce window-level blur-behind. Remaining untested acceptance items stay open.
+
 ## 2026-12-24 — P1 full-window blur regression fixed in source
 
 - User reports all six P1 interaction checks passed on vivo X200s, including touch pass-through.
