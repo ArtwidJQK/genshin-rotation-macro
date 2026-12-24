@@ -11,6 +11,8 @@ This log records meaningful repository changes and project-state transitions. Ad
 - Initial project status remains P0 IN PROGRESS. Cloud build result and APK availability are not confirmed here.
 - Next action: obtain the user's Actions result, verify it, and update status before starting P1.
 
+- Updated the root README to direct future agents to this handoff folder.
+
 ## Initial bootstrap — 2026-12-24
 
 - Added Android Gradle project skeleton and minimal Compose placeholder activity.
