@@ -2,72 +2,58 @@
 
 **Last updated:** 2026-12-24  
 **Repository:** https://github.com/ArtwidJQK/genshin-rotation-macro  
-**Current milestone:** P1 COMPLETE — App Shell & Floating Overlay  
-**Overall status:** P0 COMPLETE / P1 COMPLETE (USER-REPORTED DEVICE ACCEPTANCE PASS)
+**App version:** `0.2.0` (`versionCode = 2`)  
+**Current phase:** P0 & P1 COMPLETE (USER CONFIRMED); P2–P7 SOURCE IMPLEMENTED / UNIT TESTED / BUILD VERIFIED — **awaiting vivo X200s device testing**
 
-## Current verified state
+## Milestone status summary
 
-### P0 — COMPLETE
-- Android project skeleton and Compose app build through GitHub Actions.
-- User downloaded, installed and launched the APK on vivo X200s.
+| Phase | Focus | Verification Level | Notes |
+|---|---|---|---|
+| P0 | Bootstrap | **USER CONFIRMED** | Cloud build, APK install, and launch verified on vivo X200s |
+| P1 | App Shell & Floating Overlay | **USER CONFIRMED** | All interaction, blur-removal, permission lifecycle, and portrait/landscape checks passed on vivo X200s |
+| P2 | Gesture Test Harness | **BUILD VERIFIED** (device: **NOT VERIFIED**) | Minimal `GestureAccessibilityService` (`canPerformGestures="true"` only), `AccessibilityGestureDispatcher`, and controlled `GestureTestScreen` implemented |
+| P3 | Hybrid Execution Engine | **UNIT TESTED (10/10)** / **BUILD VERIFIED** (device: **NOT VERIFIED**) | Full state machine (`IDLE`..`ERROR`), single-loop `Mutex` + `activeRunId`, Pause/Resume/Skip/Stop, disconnect safety, overlay controls wired |
+| P4 | Rotation Editor & Local Storage | **UNIT TESTED (5/5)** / **BUILD VERIFIED** (device: **NOT VERIFIED**) | CRUD, duplicate, reorder, TAP/HOLD config, validation, versioned JSON v1 codec, atomic disk writes, corruption backup, clipboard JSON import/export |
+| P5 | Coordinate Calibration | **UNIT TESTED (3/3)** / **BUILD VERIFIED** (device: **NOT VERIFIED**) | Normalized coords, viewport/inset profiles, mismatch blocking, visual tap picker & step preview, persisted `includeSystemInsets` preference |
+| P6 | vivo X200s Device Hardening | **SOURCE IMPLEMENTED** (device: **NOT VERIFIED**) | Overlay `onConfigurationChanged` re-clamping, `onDestroy` engine stop, notification emergency stop, in-app OriginOS checklist (`HardeningInfoScreen`) |
+| P7 | Release Readiness | **BUILD VERIFIED** (signing/release: **PENDING USER APPROVAL**) | `versionCode = 2`, `versionName = "0.2.0"`, `BuildConfig`, `proguard-rules.pro`, env-var signing config, optional `release_unsigned` CI input, `docs/RELEASE_GUIDE.md` |
 
-### P1 — implementation and core device checks
+## Latest CI & APK artifact evidence
 
-Implemented:
-- Vietnamese dark-first Compose dashboard with restrained navy/cyan glass styling.
-- Overlay permission onboarding and contextual show/stop control.
-- Foreground overlay service using `TYPE_APPLICATION_OVERLAY`.
-- Draggable expanded panel and 104×48dp GRM capsule.
-- Minimize/restore, Close, notification Stop and touch pass-through.
-- No AccessibilityService, gesture dispatch or macro execution in P1.
+Commit: `5fb691ec01adb30b18bf9f16d30ca5a811bc158f`
 
-User-reported device PASS on vivo X200s:
-1. App opens without crashing.
-2. Floating panel can be shown and hidden.
-3. Expanded panel and bubble can be dragged.
-4. Minimize and tap-bubble-to-reopen work.
-5. Close and notification Stop both stop the service.
-6. Touches outside the overlay pass through to the underlying app.
-7. The blur-removal build no longer causes the previously reported broad background blur; user confirmed it is visually acceptable.
-8. Overlay permission revocation/recovery test was reported as okay with no issue.
+- **Build #45** (`push`, run ID `51621111527`): **SUCCESS** — `gradle testDebugUnitTest assembleDebug` (1m21s)
+  - URL: https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/51621111527
+- **Build #46** (`workflow_dispatch`, `build_target=debug`, run ID `51621156929`): **SUCCESS** (1m20s)
+  - URL: https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/51621156929
+  - Unit tests: **18/18 PASSED** (`CalibrationModelsTest` 3/3, `RotationStorageTest` 5/5, `ExecutionCoordinatorTest` 10/10)
+  - Kotlin compiler warnings: **0**
+  - **Artifact:** `genshin-rotation-macro-test-batch-run-46`
+  - **Artifact ID:** `17783051334`
+  - **Size:** `9,346,827` bytes (~8.91 MB)
+  - **Expires:** `2027-01-23T16:07:25Z`
 
-Build evidence:
-- Android Build #42, run ID `51614500413`, completed SUCCESS for blur-removal commit `7c13e09e9d2723ce90f3522213ff0b2c61823814`.
-- This is push-triggered build validation, not evidence of a manual APK artifact upload.
-- Device observations are user-reported, not independently instrumented.
+Prior failed run (resolved in `5fb691e`):
+- **Build #44** (`push`, run ID `51620522737`, commit `0642484`): **FAILURE** — 17/18 tests passed; `rapid double skip while running does not double skip` failed (`expected:<1> but was:<0>`) because `skippedSteps` was not emitted synchronously before the next coroutine loop started. Fixed in `5fb691e`.
 
-### P1 — remaining device acceptance
+Historical P1 evidence:
+- Build #42 (`51614500413`, commit `7c13e09`): push validation SUCCESS (blur-removal build).
+- Build #43 (`51614825809`, commit `04532a8`): manual `workflow_dispatch` SUCCESS (`genshin-rotation-macro-test-batch-run-43`, artifact ID `17779207842`).
+- P1 user-reported device acceptance on vivo X200s: **ALL PASS** (including orientation check & permission revocation/recovery).
 
-Only this P1 device check remains open:
-- Test portrait and landscape orientation; confirm dashboard and floating controls remain visible, correctly positioned, usable and do not overlap critical system UI. Return to portrait and confirm normal behavior.
+## Decisions & constraints preserved
 
-Do not mark P1 complete until the orientation check is reported PASS or a concrete defect is documented and fixed.
+- **Blur regression:** Do NOT reintroduce `FLAG_BLUR_BEHIND` or `setBlurBehindRadius`.
+- **Safety boundaries:** Zero `INTERNET` permission, zero storage permissions, `android:allowBackup="false"`, `canPerformGestures="true"` only (`canRetrieveWindowContent="false"`, zero event subscriptions).
+- **No fabricated device claims:** None of P2–P7 have been run on the physical vivo X200s yet. Do not mark P2–P7 complete until the user executes the checklist in `docs/TEST_PLAN.md` and confirms results.
+- **No external release:** Do not publish a GitHub Release or sign with production keys without explicit user approval.
 
-## Blur regression decision
+## Known limitations
 
-- Do not reintroduce `FLAG_BLUR_BEHIND` or `setBlurBehindRadius` on the overlay window. They blurred content behind the whole window rather than only the panel surface.
-- Keep the translucent navy gradient, fine border and elevation. Any future local blur must be clipped to the panel surface and separately tested on OriginOS.
-
-## Build and batch workflow
-
-- Pushes affecting Android source/build/workflow run Gradle validation; they do not upload an APK.
-- Manual `workflow_dispatch` builds and uploads a uniquely named APK artifact with 30-day retention.
-- Workflow behavior was validated: Build #29 push validation SUCCESS; Build #30 manual dispatch and artifact upload SUCCESS.
-- Build #30 artifact: `genshin-rotation-macro-test-batch-run-30`, artifact ID `17774277449`, SHA-256 `9421f82a22f5dac3ce77b3d90b569e1f25290f6d72eccc8497253f6a144eecd8`.
-- Build #42 is a later push validation and must not be described as a manual artifact run.
-
-## Capability boundary
-
-P1 contains no AccessibilityService, TAP/HOLD dispatcher, macro execution, rotation editor or game integration. P1 is complete. P2 has not started; design/specification and explicit user approval are required before implementation.
-
-The product remains local-first. Do not inspect game content or internals, read process memory, inject code or modify game files. Do not claim the tool is safe, undetectable or permitted by HoYoverse; game use may carry account-enforcement risk.
-
-## Environment constraints
-
-- User develops from a vivo X200s using Android, Chrome and GitHub.
-- Assume no functioning laptop or local Android Studio.
-- Prefer GitHub Actions and mobile-browser instructions.
+1. `AccessibilityService.dispatchGesture` has no safe mid-stroke abort handle without injecting a cancelling synthetic touch; `cancelActive()` detaches callbacks and prevents subsequent steps immediately.
+2. `FOREGROUND_SERVICE_SPECIAL_USE` requires separate Google Play review if ever distributed via Play Store.
+3. No automated instrumented UI tests or physical OriginOS testing run inside this cloud environment.
 
 ## Next action
 
-P1 is closed. Next: prepare the P2 Gesture Test Harness design and acceptance criteria for user review. Do not implement P2 until the user explicitly approves its scope.
+User downloads artifact **`genshin-rotation-macro-test-batch-run-46`** (Build #46), installs `v0.2.0` on vivo X200s, and runs the consolidated **P2–P6** device test checklist in [docs/TEST_PLAN.md](../docs/TEST_PLAN.md) (starting with the controlled in-app P2 Gesture Test screen — **not** Genshin Impact).

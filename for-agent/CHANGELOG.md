@@ -1,3 +1,38 @@
+## 2026-12-24 — P2–P7 implementation, unit tests, CI Build #45/#46 verified; docs reconciled
+
+- Implemented **P2 (Gesture Test Harness)**:
+  - Minimal `GestureAccessibilityService` (`canPerformGestures="true"`, `canRetrieveWindowContent="false"`, zero event subscriptions, `onAccessibilityEvent` no-op).
+  - Thread-safe `AccessibilityGestureDispatcher` with early-callback race guard, timeout guard (`durationMs + 2500ms`), and disconnect propagation.
+  - Controlled in-app `GestureTestScreen` with explicit consent disclosure, live TAP/HOLD target zones measuring actual press duration, and callback log.
+- Implemented **P3 (Hybrid Execution Engine)**:
+  - Explicit state machine (`IDLE`, `PREPARING`, `RUNNING`, `PAUSED`, `STOPPING`, `STOPPED`, `COMPLETED`, `ERROR`) in `DefaultExecutionCoordinator`.
+  - Single-loop `Mutex` + `activeRunId` guarantees, immediate `skippedSteps` emission on skip, pause-in-gesture vs pause-in-delay semantics, double-skip guard, disconnect-to-ERROR with no auto-resume.
+  - Integrated Start / Pause / Resume / Skip / Stop controls and dynamic status dot into `OverlayService` (preserving P1 flags, no `FLAG_BLUR_BEHIND`).
+  - Added `Notification.Action.Builder` (eliminating deprecated `addAction` warnings).
+- Implemented **P4 (Rotation Editor & Local Storage)**:
+  - Immutable `Rotation` / `RotationStep` / `NormalizedPoint` models with strict bounds validation.
+  - Versioned JSON schema (`v1`) codec (`org.json`) with validation and ID-collision remapping on import.
+  - Atomic temp-file + `fsync` + rename `LocalRotationRepository` with corruption backup (`rotations.corrupt.<ts>.json`).
+  - `RotationListScreen` and `RotationEditorScreen` (CRUD, duplicate, reorder, import/export JSON via clipboard).
+  - Preserved unsaved editor draft when opening the Calibration picker.
+- Implemented **P5 (Coordinate Calibration)**:
+  - `ViewportInfo`, `CalibrationProfile`, `CalibrationValidator` (tolerance `2px` dimensions / `4px` insets).
+  - `ViewportHelper` (`WindowMetrics` API 30+ / `DisplayMetrics` API 26–29) and persisted `includeSystemInsets` preference shared between `CalibrationScreen` and `OverlayService`.
+  - Visual tap-to-pick coordinate pad and active rotation step marker preview.
+- Implemented **P6 (Hardening) & P7 (Release Readiness)**:
+  - `OverlayService.onConfigurationChanged` coordinate re-clamping, `onDestroy` independent-scope engine stop, notification emergency stop action.
+  - `HardeningInfoScreen` (OriginOS/vivo X200s checklist, permissions inventory, version info, safety disclaimer).
+  - Bumped `versionCode = 2`, `versionName = "0.2.0"`, enabled `BuildConfig`, added `proguard-rules.pro`, env-var `releaseEnv` signing config, optional `release_unsigned` CI input, and `docs/RELEASE_GUIDE.md`.
+- Updated `.github/workflows/android-build.yml` to run `gradle testDebugUnitTest assembleDebug` on every build while keeping APK uploads manual-dispatch only.
+- Added 18 JVM unit tests (`CalibrationModelsTest`, `RotationStorageTest`, `ExecutionCoordinatorTest`).
+- CI results:
+  - Build #44 (`51620522737`, commit `0642484`): FAILURE (17/18 passed; caught missing synchronous `skippedSteps` emission on `RUNNING` skip).
+  - Fixed in commit `5fb691e`.
+  - Build #45 (`51621111527`, push): **SUCCESS** (1m21s, 18/18 tests passed, 0 warnings).
+  - Build #46 (`51621156929`, `workflow_dispatch`): **SUCCESS** (1m20s, 18/18 tests passed, 0 warnings). Artifact `genshin-rotation-macro-test-batch-run-46` (ID `17783051334`, 9,346,827 bytes, expires `2027-01-23T16:07:25Z`).
+- Reconciled stale discrepancies in `README.md`, `docs/TECHNICAL_SPEC.md` (removed stale `FLAG_BLUR_BEHIND` note), `docs/ROADMAP.md`, `docs/TEST_PLAN.md`, and `for-agent/CURRENT_STATUS.md`.
+- Physical device acceptance for P2–P6 on vivo X200s remains **NOT VERIFIED** pending user test.
+
 ## 2026-12-24 — P1 orientation acceptance reported PASS; P1 closed
 
 - User completed the final portrait/landscape orientation check on vivo X200s and reported it was okay.
@@ -82,8 +117,6 @@
 - Updated MainActivity Compose content to apply `safeDrawingPadding()` before the existing 24dp content padding, so app content should avoid display cutouts and system-bar unsafe areas.
 - This layout correction is source-level only until GitHub Actions succeeds and the new APK is checked on the physical device.
 - Drag, minimize/restore, notification Stop, touch pass-through, permission revocation, lifecycle, and landscape behavior remain unverified. P1 is not complete.
-
-
 
 ## 2026-12-24 — P1 overlay prototype implemented; validation pending
 

@@ -1,83 +1,103 @@
-# Technical Specification — v0.2
+# Technical Specification — v0.3
+
+**Last updated:** 2026-12-24  
+**App version:** `0.2.0` (`versionCode = 2`)
 
 ## Product
 
-Android app for creating and executing user-authored screen-touch sequences through Android accessibility gesture APIs. Execution is planned in hybrid mode: automatic progression with Pause, Resume, Skip, and Stop controls.
+Local-first Android application for creating, calibrating, and executing user-authored on-screen TAP/HOLD touch sequences through Android accessibility gesture APIs in **hybrid mode**: automatic step progression with Start, Pause, Resume, Skip, and Stop controls.
 
-## Non-goals
+## Non-goals & Hard Safety Boundaries
 
 - No game memory/process access.
-- No code injection or modification of game files.
-- No screen scraping, OCR, or accessibility-window content retrieval.
-- No server-side storage of rotations.
+- No code injection, hooking, or modification of game files.
+- No screen scraping, OCR, screenshot analysis, or accessibility window-content retrieval.
+- No broad accessibility event subscriptions.
+- No network permission or server-side storage of rotations.
+- No claim of undetectability, publisher permission, or account safety.
+- Never auto-resume execution after crash, process death, screen lock, service restart, or reboot.
 
 ## Architecture
 
-- Presentation: Jetpack Compose screens and floating controls.
-- Domain: rotation models, validation, execution state machine.
-- Data: local persistence and JSON import/export (later milestone).
-- Overlay: a dedicated foreground service hosting a WindowManager application-overlay window.
-- Automation adapter: AccessibilityService gesture dispatcher (later milestone).
+Package root: `com.artwidj.genshinmacro`
 
-## P1 overlay design
+- `di/AppContainer.kt` — lightweight manual dependency container (no Hilt/KSP overhead).
+- `GenshinMacroApp.kt` — initializes `AppContainer` without starting any automation.
+- `domain/model/`
+  - `RotationModels.kt` — immutable `Rotation`, `RotationStep`, `ActionType` (`TAP`, `HOLD`), `ScreenOrientation`, `NormalizedPoint`, bounds validation.
+  - `CalibrationModels.kt` — `ViewportInfo`, `CalibrationProfile`, `CalibrationValidator` (tolerance `2px` dimensions / `4px` insets).
+- `domain/engine/`
+  - `GestureDispatcher.kt` — pure-Kotlin contract for `TAP`/`HOLD`, `GestureResult`, `ServiceConnectionState`.
+  - `ExecutionState.kt` — `ExecutionPhase`, `StepSubPhase`, `ExecutionError`, `ExecutionSnapshot`.
+  - `ExecutionCoordinator.kt` — single-loop coroutine-safe state machine (`DefaultExecutionCoordinator`).
+- `domain/storage/`
+  - `RotationJsonCodec.kt` — versioned JSON schema (`v1`) using `org.json` with strict validation and ID-collision remapping on import.
+  - `RotationRepository.kt` — repository contract and `StorageResult`.
+- `data/`
+  - `LocalRotationRepository.kt` — atomic temp-file + `fsync` + rename persistence (`filesDir/rotations.json`), corruption backup (`rotations.corrupt.<ts>.json`).
+  - `LocalCalibrationRepository.kt` — per-orientation calibration profile persistence (`filesDir/calibration_profiles.json`).
+  - `ViewportHelper.kt` — `WindowMetrics` (API 30+) / `DisplayMetrics` (API 26–29) viewport & inset reader.
+- `accessibility/`
+  - `GestureAccessibilityService.kt` — minimal `AccessibilityService` (`canPerformGestures="true"`, `canRetrieveWindowContent="false"`, zero event types, `onAccessibilityEvent` is a no-op).
+  - `AccessibilityGestureDispatcher.kt` — thread-safe bridge with early-callback race guard, timeout guard (`durationMs + 2500ms`), and disconnect propagation.
+- `OverlayService.kt` — P1 foreground overlay service (`specialUse`) hosting draggable panel + `104×48dp` GRM capsule + P3 Start/Pause/Resume/Skip/Stop controls + notification emergency stop.
+- `ui/` — Compose screens sharing the P1 dark-first Liquid Glass visual theme (`ui/theme/Theme.kt`, `ui/components/GlassComponents.kt`):
+  - `dashboard/DashboardScreen.kt`
+  - `gesturetest/GestureTestScreen.kt` (P2 controlled test targets)
+  - `editor/RotationListScreen.kt` & `RotationEditorScreen.kt` (P4)
+  - `calibration/CalibrationScreen.kt` (P5)
+  - `settings/HardeningInfoScreen.kt` (P6/P7)
 
-- The app explains the permission before opening Android's overlay-permission Settings page.
-- The user explicitly grants `SYSTEM_ALERT_WINDOW`; the app checks it with `Settings.canDrawOverlays()`.
-- The user explicitly starts the overlay from the visible Activity.
-- The overlay service uses `TYPE_APPLICATION_OVERLAY`, a non-focusable and non-touch-modal window, so it handles touches inside its own visible bounds while allowing touches outside those bounds to reach the underlying app.
-- The dashboard uses a dark-first Liquid Glass-inspired visual system: deep navy ambient background, restrained cyan/teal accent, translucent glass cards, 1dp light specular borders, 24–28dp radii, and compact one-line pills.
-- The dashboard exposes one contextual start/stop action reflecting the foreground overlay service state, plus a compact permission status row. If permission is absent, the action routes to Settings instead of attempting to create a window.
-- The expanded panel uses a dark translucent surface, 27dp corners, a slim drag indicator, concise title/P1 status and circular minimize/close icon buttons. The minimized control is a 104×48dp capsule with a status dot and GRM label.
-- On Android 12+ the overlay requests window blur-behind using `WindowManager.LayoutParams.FLAG_BLUR_BEHIND` / `setBlurBehindRadius`; a translucent dark gradient and specular border provide the fallback; if an OEM rejects the blur-behind window, the service retries attachment without blur. This is window backdrop blur, not a RenderEffect applied to the panel itself.
-- All status chips and badges must remain on one line with explicit no-wrap constraints and adequate minimum width.
-- The panel has a draggable header/content surface, a Minimize action, a Close action, and a compact draggable bubble that can be tapped to expand.
-- A persistent notification exposes a Stop action. Stopping the service removes the overlay.
-- Permission revocation or window attachment failure stops the service safely.
-- No gesture dispatch or macro execution is present in P1.
+## P1 Overlay Window Decision (Blur Regression Fix)
 
-### Foreground-service note
+- **Do NOT reintroduce `FLAG_BLUR_BEHIND` or `setBlurBehindRadius`.** They caused broad background blur across the entire overlay window on OriginOS (vivo X200s).
+- Keep the translucent navy gradient, 1dp specular border, elevation, `FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL | FLAG_LAYOUT_IN_SCREEN`, and `PixelFormat.TRANSLUCENT`.
+- `onConfigurationChanged` re-clamps overlay coordinates within current screen bounds.
+- `onDestroy` cancels active gestures and stops `ExecutionCoordinator` on an independent cleanup scope so execution never continues headless after the overlay disappears.
 
-For API 34+, the service declares the `specialUse` foreground-service type, its required permission, and a service-level subtype explaining the user-requested floating control panel. This type is intended for valid use cases not covered by other types and may be reviewed under Google Play policy if the app is distributed through Play. Sideload build success does not establish Play approval.
+## Hybrid Execution State Machine (P3)
 
-## Rotation model
+States: `IDLE`, `PREPARING`, `RUNNING`, `PAUSED`, `STOPPING`, `STOPPED`, `COMPLETED`, `ERROR`.
 
-A rotation contains ordered steps. Each step contains one or more actions and a delay after completion.
-
-Initial action types:
-- TAP
-- HOLD
-
-Coordinates are normalized against a calibrated game viewport:
-
-`xNormalized = x / viewportWidth`
-`yNormalized = y / viewportHeight`
-
-The calibration profile must record viewport dimensions, orientation, and relevant display insets. A mismatch must block execution or require recalibration.
-
-## Hybrid execution states
-
-IDLE -> PREPARING -> RUNNING
-RUNNING -> PAUSED -> RUNNING
-RUNNING -> STOPPED
-PAUSED -> STOPPED
-RUNNING -> COMPLETED
+Transitions:
+- `IDLE / STOPPED / COMPLETED / ERROR -> PREPARING -> RUNNING | ERROR`
+- `RUNNING -> PAUSED -> RUNNING`
+- `RUNNING / PAUSED -> SKIP (single step) -> RUNNING | PAUSED | COMPLETED`
+- `PREPARING / RUNNING / PAUSED -> STOPPING -> STOPPED`
+- `RUNNING -> COMPLETED`
+- `PREPARING / RUNNING -> ERROR` (dispatch failure, calibration mismatch, out-of-bounds coordinate, or service disconnect)
 
 Rules:
-- Only one execution loop may exist.
-- Stop cancels pending work.
-- Pause prevents the next step from starting.
-- Skip advances exactly one step.
-- Service disconnection is a fatal execution error.
-- Never auto-resume after process or service restart.
+- Single execution loop enforced by `Mutex` + monotonic `activeRunId` + single `Job`.
+- Pause during `DISPATCHING_GESTURE`: invalidates current run, calls `cancelActive()`, and **Resume retries the interrupted step**.
+- Pause during `WAITING_DELAY`: cancels remaining delay and **Resume advances cleanly to the next step** (or completes if final step).
+- Skip advances strictly one step and ignores rapid double-skip for the same step generation.
+- `STOP` cancels pending delays and gestures and joins the active loop before settling to `STOPPED`.
+- Service disconnection immediately transitions active execution to `ERROR (SERVICE_DISCONNECTED)` without auto-resume on reconnection.
 
-## Safety and privacy
+## Coordinate Normalization & Calibration (P5)
 
-Accessibility permission is powerful. If implemented, the service must request only gesture dispatch capability; it must not request window-content retrieval or broad event subscriptions. Explain its purpose before directing the user to Settings. Provide a prominent emergency stop.
+- `usableWidthPx = widthPx - insetLeftPx - insetRightPx`
+- `usableHeightPx = heightPx - insetTopPx - insetBottomPx`
+- `xNormalized = (rawX - insetLeftPx) / usableWidthPx`
+- `yNormalized = (rawY - insetTopPx) / usableHeightPx`
+- Out-of-bounds coordinates return `null` and block execution.
+- User controls `includeSystemInsets` (persisted in `SharedPreferences` so `CalibrationScreen` and `OverlayService` always compute matching viewports).
+- Any missing profile, orientation mismatch, dimension drift `> 2px`, or inset drift `> 4px` blocks execution from the overlay.
 
-No network permission is required for macro execution. Rotation data remains local.
+## Permissions Inventory
 
-## Platform caveats
+| Permission | Reason |
+|---|---|
+| `SYSTEM_ALERT_WINDOW` | User-requested draggable floating control overlay |
+| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keep user-requested overlay panel alive across apps (API 34+) |
+| `BIND_ACCESSIBILITY_SERVICE` | System-only binding for gesture-only `GestureAccessibilityService` (`canPerformGestures=true`) |
 
-Android AccessibilityService.dispatchGesture is available from API 24 and requires the service metadata capability canPerformGestures. Gesture dispatch success does not guarantee the target app will interpret the input as intended. Test in a controlled app before any game testing.
+Zero `INTERNET`, storage, camera, microphone, or location permissions are declared. `android:allowBackup="false"`.
 
-Foreground-service behavior and overlay permission requirements vary by Android version and OEM. Validate on the target Vivo device.
+## Known Platform Limitations
+
+1. Android's `AccessibilityService.dispatchGesture` provides no safe per-gesture abort handle once submitted without risking injecting a cancelling synthetic touch. `cancelActive()` immediately detaches callbacks and blocks all subsequent steps without emitting fake touches.
+2. Gesture delivery completion only confirms Android dispatched the stroke; it does not guarantee a third-party app interprets it as expected.
+3. On OriginOS (vivo X200s), aggressive background restrictions or accessibility service unbinding may require toggling the service off/on in Android Settings or relaxing battery optimization.
+4. `FOREGROUND_SERVICE_SPECIAL_USE` requires separate Google Play policy review if ever distributed via Play Store.
