@@ -31,7 +31,8 @@ P1 implementation note:
 - [x] Keep push-triggered Gradle compilation validation for Android source/build/workflow changes on main; skip docs-only pushes
 - [x] Make downloadable APK upload opt-in through manual workflow dispatch
 - [x] Give each manual batch artifact a unique run-number-based name and 30-day retention
-- [ ] Validate both push-validation and manual-dispatch behavior after the workflow change
+- [x] Validate push-validation behavior: Build #29 SUCCESS, no APK artifact uploaded
+- [x] Validate manual-dispatch behavior: Build #30 SUCCESS, APK artifact uploaded (ID `17774277449`)
 - [ ] Complete one consolidated P1 device-test batch on vivo X200s
 - [ ] Phase B: configure GitHub Releases for selected builds after Phase A is validated
 
