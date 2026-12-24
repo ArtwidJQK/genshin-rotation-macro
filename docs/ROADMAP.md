@@ -7,7 +7,20 @@
 - [x] Confirm successful cloud build and downloadable APK artifact
 - [x] User installs and opens APK on vivo X200s
 
-## P1 — App shell and floating overlay\n- [x] Vietnamese home-screen FE refresh committed (build/device validation pending)\n- [x] Permission-missing primary action remains actionable and opens overlay settings\n- [x] Glass-inspired panel and enlarged 96×56dp floating bubble source implementation\n- [x] Drag from non-interactive panel areas while preserving button interaction\n- [ ] Verify refreshed FE/UI and drag behavior on vivo X200s
+## P1 — App shell and floating overlay
+- [x] Dark Liquid Glass-inspired dashboard source implementation
+- [x] One contextual start/stop toggle and compact permission card
+- [x] One-line permission/status pills with explicit no-wrap constraints
+- [x] Dark glass floating panel with drag indicator and circular icon controls
+- [x] 104×48dp capsule bubble with status dot
+- [x] Android 12+ blur-behind request with translucent fallback
+- [ ] GitHub Actions build validation for the redesign
+- [ ] vivo X200s visual/accessibility/interaction acceptance
+- [x] Vietnamese home-screen FE refresh committed (build/device validation pending)
+- [x] Permission-missing primary action remains actionable and opens overlay settings
+- [x] Dark glass panel and 104×48dp capsule bubble source implementation
+- [x] Drag from non-interactive panel areas while preserving button interaction
+- [ ] Verify dark Liquid Glass FE/UI and drag behavior on vivo X200s
 - [x] Main screen explains the overlay permission and current feature boundary
 - [x] Request overlay permission through Android Settings after explicit user action
 - [x] Foreground service hosts a user-requested overlay
