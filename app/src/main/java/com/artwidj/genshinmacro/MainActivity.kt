@@ -286,7 +286,7 @@ private fun DashboardScreen(
                             .background(
                                 if (overlayRunning) {
                                     Brush.horizontalGradient(
-                                        listOf(Color(0xFF397F7C), Color(0xFF65E6D0))
+                                        listOf(Color(0xFF155F59), Color(0xFF1C796F))
                                     )
                                 } else {
                                     Brush.horizontalGradient(
