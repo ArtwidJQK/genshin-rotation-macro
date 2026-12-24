@@ -27,9 +27,9 @@
 - [x] User reports touch pass-through pass
 - [x] User confirms broad background blur is resolved on the tested build
 - [x] User reports overlay permission revocation/recovery test completed without issue
-- [ ] Verify portrait/landscape layout and overlay positioning on vivo X200s
+- [x] User reports portrait/landscape layout and overlay positioning are okay on vivo X200s, including return to portrait
 
-**P1 exit rule:** Do not start P2 until the remaining orientation check passes, or any discovered defect is fixed and retested.
+**P1 EXIT: COMPLETE** — all listed implementation, CI and user-reported device acceptance checks are complete. This records the user's device report, not exhaustive compatibility certification.
 
 Implementation note: the service uses Android's `specialUse` foreground-service type on API 34+ with a documented subtype. Play distribution requires a separate policy review.
 
@@ -40,7 +40,8 @@ Implementation note: the service uses Android's `specialUse` foreground-service 
 - [x] Build #30 manual-dispatch APK artifact upload verified
 - [ ] Phase B: configure GitHub Releases for selected builds after P1 acceptance
 
-## P2 — Gesture test harness
+## P2 — Gesture test harness (design pending; implementation not authorized)
+- [ ] Review and approve P2 scope, safety boundary and acceptance criteria with user
 - [ ] Dedicated controlled test screen/app target
 - [ ] Accessibility service with gesture capability only (`canPerformGestures=true`)
 - [ ] TAP and HOLD dispatch
