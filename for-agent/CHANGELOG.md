@@ -1,3 +1,11 @@
+## 2026-12-24 — Batch testing workflow configured
+
+- Pushes to main continue to run Gradle compilation validation but no longer upload downloadable APK artifacts.
+- Manual workflow dispatch builds the debug APK and uploads a uniquely named artifact using the run number, with 30-day retention.
+- Documented the batch device-test procedure and the distinction between push validation and a device-test APK.
+- GitHub Releases are deferred to Phase B. No application functionality, permissions, dependencies or runtime behavior changed.
+- Post-change workflow validation is pending; do not claim the workflow is operational until a manual run succeeds and its artifact is inspected.
+
 # Agent Handoff Changelog
 
 ## 2026-12-24 — P1 device observations recorded; portrait safe-inset correction
