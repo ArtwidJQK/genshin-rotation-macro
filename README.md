@@ -28,6 +28,10 @@ The GitHub Actions workflow builds a debug APK on pushes to `main` and on manual
 
 Using automation with third-party games may violate their terms or trigger account enforcement. This project does not claim compatibility or account safety.
 
+## Agent handoff
+
+If continuing this project with another AI agent, start with [for-agent/README.md](for-agent/README.md). It defines the required reading order, project rules, full milestone plan and current verified status.
+
 ## Development
 
 See:
