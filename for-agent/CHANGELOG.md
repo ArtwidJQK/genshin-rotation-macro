@@ -1,3 +1,11 @@
+## 2026-12-24 — Batch workflow validation passed
+
+- Verified push-triggered Build #29 (run ID `51600337264`): Gradle build SUCCESS; artifact upload correctly SKIPPED.
+- Verified manual-dispatch Build #30 (run ID `51601174010`): Gradle build and artifact upload SUCCESS.
+- Confirmed artifact `genshin-rotation-macro-test-batch-run-30` (artifact ID `17774277449`, 9,055,567 bytes, expires 2027-01-23 14:08:15 UTC).
+- SHA-256: `9421f82a22f5dac3ce77b3d90b569e1f25290f6d72eccc8497253f6a144eecd8`.
+- Batch workflow Phase A validation is complete. Next: use this artifact for one consolidated P1 device-test session. P1 itself remains incomplete.
+
 ## 2026-12-24 — Batch testing workflow configured
 
 - Pushes to main continue to run Gradle compilation validation but no longer upload downloadable APK artifacts.
