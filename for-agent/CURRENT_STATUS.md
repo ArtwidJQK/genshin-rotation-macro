@@ -3,7 +3,7 @@
 **Last updated:** 2026-12-24  
 **Repository:** [ArtwidJQK/genshin-rotation-macro](https://github.com/ArtwidJQK/genshin-rotation-macro)  
 **Current milestone:** P1 — App Shell & Floating Overlay  
-**Overall status:** P0 COMPLETE / P1 BUILD VERIFIED; PARTIAL DEVICE TEST PASSED; BATCH TEST WORKFLOW CONFIGURED — VALIDATION PENDING
+**Overall status:** P0 COMPLETE / P1 BUILD VERIFIED; PARTIAL DEVICE TEST PASSED; BATCH TEST WORKFLOW VERIFIED
 
 ## Product intent snapshot
 
@@ -44,7 +44,14 @@ The Android Build workflow has two modes:
 
 Batch procedure: accumulate related changes, confirm the intended commit is on main, open Actions → Android Build → Run workflow, wait for SUCCESS, download that run's artifact, then test the full relevant checklist in one session. Push-triggered builds are compile validation only, not the APK selected for device testing.
 
-This workflow configuration is committed but post-change validation is pending. Do not assume a manual artifact exists until its run and artifact are inspected.
+Workflow validation is VERIFIED PASS:
+- Push validation: Android Build #29, run ID `51600337264`, event `push`, conclusion SUCCESS. Gradle build succeeded; APK upload was correctly skipped.
+- Manual batch: Android Build #30, run ID `51601174010`, event `workflow_dispatch`, conclusion SUCCESS. Gradle build and APK upload both succeeded.
+- Artifact: `genshin-rotation-macro-test-batch-run-30`, artifact ID `17774277449`, size 9,055,567 bytes, expires 2027-01-23 14:08:15 UTC, not expired at verification.
+- SHA-256: `9421f82a22f5dac3ce77b3d90b569e1f25290f6d72eccc8497253f6a144eecd8`.
+- Run URL: https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/51601174010
+
+The workflow is operational for both validation modes. The artifact is available for the next consolidated P1 device-test batch.
 
 ## Not yet verified on device
 
@@ -65,7 +72,8 @@ This workflow configuration is committed but post-change validation is pending. 
 
 - Android Build #19, run ID `51598477612`, commit `6c5b9fc2996cc85cd78f9c6293a0d5da538666a1`, conclusion SUCCESS; includes the safe-inset source correction.
 - Android Build #23, run ID `51598506049`, commit `f2abc97a87a44ef1b1f59f10162969868f19a0e4`, conclusion SUCCESS; validates the pre-batch-workflow repository state.
-- The new batch workflow requires post-change validation.
+- Android Build #29 validates push-triggered compilation without artifact upload (SUCCESS).
+- Android Build #30 validates manual dispatch and artifact upload (SUCCESS); artifact ID `17774277449`.
 
 - Android Build #18, run ID `51595647444`, commit `30a218986bbc0b77544ef8a5a70384a04dffbabe`, conclusion SUCCESS.
 - Artifact: `genshin-rotation-macro-debug`, artifact ID `17772241604`, size 9,055,510 bytes, not expired at time checked.
@@ -83,7 +91,7 @@ This workflow configuration is committed but post-change validation is pending. 
 | Drag / minimize / restore / close individual actions | NOT FULLY VERIFIED |
 | Touch pass-through outside overlay bounds | CONFIGURED; NOT DEVICE-VERIFIED |
 | Portrait safe-inset correction | CODE UPDATED; BUILD PASSED; DEVICE TEST PENDING |
-| Batch build workflow | CONFIGURED; POST-CHANGE VALIDATION PENDING |
+| Batch build workflow | VERIFIED: push validation and manual APK artifact upload both PASS |
 | GitHub Releases distribution | NOT STARTED; deferred to Phase B |
 | Accessibility gesture service | NOT IMPLEMENTED |
 | TAP / HOLD dispatcher | NOT IMPLEMENTED |
