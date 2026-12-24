@@ -11,20 +11,10 @@
 - [x] Foreground notification Stop action stops overlay service.
 - [x] Touch outside overlay bounds reaches the underlying app.
 - [x] Blur-removal build does not cause the previously reported broad background blur.
+- [x] Overlay permission revocation/recovery test reported completed without issue.
 - [x] Android Build #42 push validation completed SUCCESS for commit `7c13e09e9d2723ce90f3522213ff0b2c61823814`.
 
 These are user-reported physical-device results. Build success is CI evidence only and is not a substitute for device acceptance.
-
-### Remaining — permission revocation and recovery
-1. Start the overlay and leave the floating panel visible.
-2. Open Android Settings → Apps → Special app access → Display over other apps (wording may vary by OriginOS).
-3. Disable this app's overlay permission.
-4. Return to the app/launcher and observe the panel, notification and dashboard. Confirm there is no crash or persistent invalid “running” state.
-5. Reopen the app and confirm it accurately reflects that permission is missing.
-6. Re-grant overlay permission, return to the app and start the panel again.
-7. Confirm the panel appears and Close/Stop still work.
-
-Record any difference between expected and observed behavior. Do not assume Android/OEM automatically stops the service in a particular way.
 
 ### Remaining — orientation and safe layout
 1. In portrait, inspect dashboard title, status card, permission card and footer; confirm none are obscured by the camera cutout or system bars.
@@ -35,7 +25,7 @@ Record any difference between expected and observed behavior. Do not assume Andr
 6. Return to portrait and confirm the overlay remains usable.
 
 ### P1 exit criteria
-- [ ] Permission revocation and re-grant lifecycle passes without crash or stale UI state.
+- [x] Permission revocation and re-grant lifecycle reported PASS.
 - [ ] Portrait/landscape layout and overlay behavior pass.
 - [ ] Any discovered defects are fixed, built and retested.
 - [ ] Update CURRENT_STATUS, CHANGELOG and ROADMAP in the same session before marking P1 complete.
