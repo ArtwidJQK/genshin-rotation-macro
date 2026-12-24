@@ -1,15 +1,23 @@
 # Test Plan
 
+## Build and distribution procedure
+
+- Push validation: pushes to main run Gradle compilation validation. These runs intentionally do not upload downloadable APK artifacts.
+- Device-test batch: open Actions → Android Build → Run workflow on main. Wait for conclusion SUCCESS, then download the artifact named genshin-rotation-macro-test-batch-run-<run number>. Retention is 30 days.
+- Use one manually dispatched APK for a consolidated device-test session. Record the workflow run URL, run number, commit SHA and artifact name with the results.
+- Report PASS / FAIL / NOT TESTED for each applicable checklist item, with a short observation for each failure.
+
+
 ## P0
 - App installs and launches.
 - Home screen renders without crash.
-- GitHub Actions produces a debug APK artifact.
+- A manually dispatched GitHub Actions test batch produces a debug APK artifact.
 - User confirms launch on vivo X200s.
 
 ## P1 — App shell and overlay
 - User-reported on vivo X200s: permission Granted; app launches without crash; expanded panel appears; panel can be shown and hidden; OriginOS indicates an active background service.
 - User-reported issue: portrait app text is partly obscured by the front camera/display cutout; landscape not tested.
-- MainActivity now applies `safeDrawingPadding()` to avoid unsafe display areas. Verify this correction after the next APK build.
+- MainActivity applies `safeDrawingPadding()` to avoid unsafe display areas. Android Build #19 passed for the source correction; verify the corrected layout using the selected manual batch APK.
 - Overlay permission denied: app explains why permission is needed and remains usable.
 - Permission grant: returning from Settings updates the permission status without restarting the app.
 - Show panel: user action starts the foreground service and displays the panel.
