@@ -16,15 +16,24 @@
 - [x] Restrict overlay touch handling to its own window bounds
 - [x] Original P1 build succeeds on GitHub Actions
 - [x] User confirms permission Granted, app launch without crash, and panel appearance on vivo X200s
-- [ ] Build and verify portrait safe-inset correction
+- [x] Build portrait safe-inset source correction successfully on GitHub Actions
+- [ ] Verify portrait safe-inset correction on vivo X200s
 - [ ] User verifies remaining overlay interactions on vivo X200s
 - [ ] Verify touches outside overlay pass through to the app underneath
 - [ ] Verify permission revocation and app/service lifecycle behavior
 
-P1 device observation: the user reports that portrait app text is partly obscured by the front camera/display cutout. MainActivity has been updated with Compose safeDrawingPadding(); the next build must verify the correction. Landscape remains untested.
+P1 device observation: the user reports that portrait app text is partly obscured by the front camera/display cutout. MainActivity has been updated with Compose safeDrawingPadding(); the source correction builds successfully, but the corrected layout still requires device verification. Landscape remains untested.
 
 P1 implementation note:
 - The overlay service uses Android's `specialUse` foreground-service type on API 34+ because the overlay must remain available after the Activity leaves the foreground. The subtype is explicitly documented in the manifest. Play distribution would require separate foreground-service policy review.
+
+## Build and test workflow
+- [x] Keep push-triggered Gradle compilation validation on main
+- [x] Make downloadable APK upload opt-in through manual workflow dispatch
+- [x] Give each manual batch artifact a unique run-number-based name and 30-day retention
+- [ ] Validate both push-validation and manual-dispatch behavior after the workflow change
+- [ ] Complete one consolidated P1 device-test batch on vivo X200s
+- [ ] Phase B: configure GitHub Releases for selected builds after Phase A is validated
 
 ## P2 — Gesture test harness
 - [ ] Dedicated test screen/app target
