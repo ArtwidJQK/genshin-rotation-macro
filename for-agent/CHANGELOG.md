@@ -1,3 +1,10 @@
+## 2026-12-24 — P1 permission lifecycle test reported PASS
+
+- User reports the overlay permission revocation/recovery check completed without issue.
+- Updated CURRENT_STATUS, ROADMAP and TEST_PLAN to record this as user-reported device PASS.
+- P1 now has one remaining device acceptance item: portrait/landscape layout and floating overlay behavior.
+- P1 remains open; P2 is not started or authorized until orientation acceptance passes.
+
 ## 2026-12-24 — P1 handoff and acceptance checklist reconciled
 
 - Reconciled stale contradictory P1 entries in CURRENT_STATUS, ROADMAP and TEST_PLAN.
