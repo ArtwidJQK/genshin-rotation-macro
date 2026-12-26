@@ -90,4 +90,5 @@ See [contract](PRODUCT_UX_SPEC_v0.4.md), [current evidence](../for-agent/CURRENT
 
 ## v0.4.1 — quick setup usability
 - [x] Direct placement/new rotation from controller, append a runnable step per tap, selectable timing defaults, manual touch mode retaining draft, explicit edit mode for overlaps.
-- [ ] CI and vivo X200s quick setup acceptance; preserve all v0.4 feature and safety regression tests.
+- [x] CI Build #49 PASS (42/42 tests, APK generated).
+- [ ] vivo X200s quick setup acceptance; preserve all v0.4 feature and safety regression tests.

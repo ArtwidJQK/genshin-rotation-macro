@@ -1,3 +1,6 @@
+## 2026-12-27 — v0.4.1 build evidence
+- Build #49 SUCCESS: 42/42 JVM tests including quick placement repeated-coordinate regression, Android compile and debug APK packaging. [APK ZIP](https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/52004401621/artifacts/17932953952) from 256593e; physical UX acceptance pending.
+
 ## 2026-12-27 — v0.4.1 quick setup UX
 - User reported difficult setup, repeated app navigation to enter calibration, and cumbersome step assignment in actual testing.
 - Direct floating controller entry, one TAP/HOLD placement = one runnable step, separate edit mode for overlapping markers, selectable defaults, and manual touch pass-through with draft resume.

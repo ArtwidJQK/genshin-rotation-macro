@@ -6,7 +6,7 @@
 - Build #48 (v0.4.0, f9577ea) passed 41/41 JVM tests and generated an APK. Physical feedback: playback worked, but creating/editing was cumbersome and placement required revisiting the app.
 - New direct entry from expanded floating controller: Đặt điểm and + Chuỗi. Quick placement adds a runnable sequential step per tap, including repeated positions; TAP/HOLD and post-delay defaults can be chosen.
 - Thao tác tay suspends touch capture, restores the compact controller, and retains the draft. Its pencil resumes placement. Xong commits, Hủy discards; playback is blocked while a placement draft is open. No screen inspection or auto-dispatch added.
-- CI and real-device acceptance of v0.4.1 pending. Focus on the new quick placement and multi-screen editing path, portrait/landscape and safe exit. Main unchanged.
+- CI Build #49 SUCCESS: 42/42 JVM tests passed, debug APK uploaded for commit 256593ef828c8adddf5d32a4d7958431b446ea71. [Run](https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/52004401621) · [APK ZIP](https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/52004401621/artifacts/17932953952). Real-device acceptance pending. Focus on the new quick placement and multi-screen editing path, portrait/landscape and safe exit. Main unchanged.
 
 ## Baseline and delivery
 
