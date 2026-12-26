@@ -55,6 +55,9 @@ data class ExecutionSnapshot(
     val rotationId: String? = null,
     val rotationName: String? = null,
     val currentStepIndex: Int = 0,
+    val loop: Long = 1,
+    val totalLoops: Int? = 1,
+    val betweenLoops: Boolean = false,
     val totalSteps: Int = 0,
     val currentStepLabel: String? = null,
     val subPhase: StepSubPhase = StepSubPhase.NONE,
@@ -63,6 +66,7 @@ data class ExecutionSnapshot(
     val error: ExecutionError? = null,
     val statusMessage: String = "Sẵn sàng."
 ) {
+    val loopText get() = "$loop/${totalLoops ?: "∞"}"
     val progressText: String
         get() = if (totalSteps <= 0) "0/0" else "${(currentStepIndex + 1).coerceAtMost(totalSteps)}/$totalSteps"
 }

@@ -320,12 +320,6 @@ data class Rotation(
     fun validateForExecution(): List<String> = buildList {
         addAll(validateForSave())
         if (steps.isEmpty()) add("Chuỗi thao tác chưa có bước nào để chạy.")
-        steps.forEachIndexed { index, step ->
-            if (step.asSimple() == null) {
-                add("Bước #${index + 1} dùng nhóm hoặc loại thao tác mà bộ chạy hiện tại chưa hỗ trợ.")
-            }
-        }
-        if (!loop.isSingleRun) add("Bộ chạy hiện tại chưa hỗ trợ lặp.")
     }
 
     companion object {

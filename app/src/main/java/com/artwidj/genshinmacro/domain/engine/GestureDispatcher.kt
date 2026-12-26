@@ -41,6 +41,15 @@ sealed interface GestureCommand {
         }
     }
 
+    data class Batch(val strokes: List<Stroke>) : GestureCommand {
+        init {
+            require(strokes.size in 1..10)
+            require(strokes.all { it.points.isNotEmpty() && it.durationMs in 1..60000L })
+        }
+        override val point = strokes.first().points.first()
+        override val durationMs = strokes.maxOf { it.durationMs }
+    }
+
     companion object {
         const val MIN_DURATION_MS = 10L
         const val DEFAULT_TAP_DURATION_MS = 50L

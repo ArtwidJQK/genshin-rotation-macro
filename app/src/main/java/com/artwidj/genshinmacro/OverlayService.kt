@@ -65,11 +65,34 @@ class OverlayService : Service() {
     private var stopBtn: TextView? = null
     private var latestSnapshot: ExecutionSnapshot = ExecutionSnapshot()
 
+    private val screenOff = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                serviceScope.launch { AppContainer.executionCoordinator.stop("Màn hình đã tắt.") }
+                stopSelf()
+            }
+        }
+    }
+
+    private fun permits(v: com.artwidj.genshinmacro.domain.model.ViewportInfo): Boolean =
+        isRunning && owner == null && overlayView?.isAttachedToWindow == true &&
+        Settings.canDrawOverlays(this) && getSystemService(android.os.PowerManager::class.java).isInteractive &&
+        !getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked &&
+        ViewportHelper.currentViewport(this, AppContainer.includeSystemInsets.value) == v
+
     override fun onCreate() {
         super.onCreate()
         AppContainer.ensureInitialized(applicationContext)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
+        instance = this
+        registerReceiver(screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
+        serviceScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(500)
+                if (!Settings.canDrawOverlays(this@OverlayService)) { stopSelf(); break }
+            }
+        }
         observeExecutionState()
     }
 
@@ -184,6 +207,7 @@ class OverlayService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (owner != null) { stopSelf(); return }
+        serviceScope.launch { AppContainer.executionCoordinator.stop("Cấu hình màn hình đã đổi.") }
         // Re-clamp overlay position so it never stays off-screen after rotation.
         overlayView?.post {
             updatePosition(currentX, currentY)
@@ -705,10 +729,12 @@ class OverlayService : Service() {
         (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        instance = null
+        unregisterReceiver(screenOff)
         isRunning = false
         // Guarantee no execution continues headless after the overlay service is destroyed.
         AppContainer.gestureDispatcher.cancelActive()
-        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             AppContainer.executionCoordinator.stop("Bảng nổi đã dừng; chuỗi thao tác đã ngắt an toàn.")
         }
         serviceScope.cancel()
@@ -724,6 +750,8 @@ class OverlayService : Service() {
         var isRunning: Boolean = false
             private set
 
+        private var instance: OverlayService? = null
+        fun allowed(v: com.artwidj.genshinmacro.domain.model.ViewportInfo) = instance?.permits(v) == true
         const val CALIBRATE = "calibrate"
         const val ACTION_COLLAPSE = "com.artwidj.genshinmacro.action.COLLAPSE"
         const val ACTION_STOP = "com.artwidj.genshinmacro.action.STOP"

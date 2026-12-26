@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicLong
  */
 class GestureAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val dispatchSequence = AtomicLong(0L)
+
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -54,7 +54,7 @@ class GestureAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Submits a single-stroke TAP or HOLD gesture to Android's Accessibility framework.
+     * Submits one coordinated gesture to Android's Accessibility framework.
      *
      * Returns true if the framework accepted the gesture for dispatch, false if rejected.
      */
@@ -64,17 +64,20 @@ class GestureAccessibilityService : AccessibilityService() {
         onCancelled: (requestId: Long) -> Unit
     ): Long? {
         val requestId = dispatchSequence.incrementAndGet()
-        val path = Path().apply {
-            moveTo(command.point.x, command.point.y)
-            // Tiny line segment ensures some OEM touch stacks treat holds cleanly.
-            if (command is GestureCommand.Hold) {
-                lineTo(command.point.x, command.point.y)
+        val strokes = if (command is GestureCommand.Batch) command.strokes
+            else listOf(com.artwidj.genshinmacro.domain.engine.Stroke(listOf(command.point), command.durationMs))
+        if (strokes.size > GestureDescription.getMaxStrokeCount() ||
+            command.durationMs > GestureDescription.getMaxGestureDuration()) return null
+        val builder = GestureDescription.Builder()
+        strokes.forEach { stroke ->
+            val path = Path().apply {
+                val start = stroke.points.first()
+                moveTo(start.x, start.y)
+                stroke.points.drop(1).forEach { lineTo(it.x, it.y) }
             }
+            builder.addStroke(GestureDescription.StrokeDescription(path, 0L, stroke.durationMs))
         }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, command.durationMs)
-        val description = GestureDescription.Builder()
-            .addStroke(stroke)
-            .build()
+        val description = builder.build()
 
         val accepted = try {
             dispatchGesture(
@@ -98,6 +101,7 @@ class GestureAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        private val dispatchSequence = AtomicLong(0L)
         /**
          * Checks whether this app's AccessibilityService is enabled in Android Settings
          * by matching only our own component name.

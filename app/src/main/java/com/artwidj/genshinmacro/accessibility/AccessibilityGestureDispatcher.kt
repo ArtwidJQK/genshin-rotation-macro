@@ -1,6 +1,7 @@
 package com.artwidj.genshinmacro.accessibility
 
 import android.os.SystemClock
+import kotlinx.coroutines.*
 import com.artwidj.genshinmacro.domain.engine.GestureCommand
 import com.artwidj.genshinmacro.domain.engine.GestureDispatcher
 import com.artwidj.genshinmacro.domain.engine.GestureFailureReason
@@ -80,21 +81,40 @@ class AccessibilityGestureDispatcher(
             lastEventMessage = "Hệ thống đã tạm ngắt dịch vụ Trợ năng.",
             lastChangedEpochMs = wallClockMs()
         )
+        synchronized(listenerLock) { disconnectListeners.toList() }.forEach { it() }
         failInFlight(
             GestureFailureReason.GESTURE_CANCELLED,
             "Hệ thống đã ngắt thao tác chạm đang chạy."
         )
     }
 
-    override suspend fun dispatch(command: GestureCommand): GestureResult {
+    private var release: CompletableDeferred<Unit>? = null
+    private var deadline = 0L
+    private val serial = kotlinx.coroutines.sync.Mutex()
+
+    override suspend fun dispatch(command: GestureCommand): GestureResult = withContext(Dispatchers.Main.immediate) {
+        if (!serial.tryLock()) return@withContext GestureResult.Failed(
+            GestureFailureReason.DISPATCH_REJECTED, "Một cử chỉ khác đang chạy.")
+        try {
+            // Cancellation detaches a waiter, but Android might still own the stroke.
+            release?.let { gate -> withTimeoutOrNull((deadline - clockMs()).coerceAtLeast(1)) { gate.await() } }
+            ensureActive()
+            send(command)
+        } finally {
+            serial.unlock()
+        }
+    }
+
+    private suspend fun send(command: GestureCommand): GestureResult {
         val service = serviceRef.get()
             ?: return GestureResult.Failed(
                 reason = GestureFailureReason.SERVICE_DISCONNECTED,
                 message = "Dịch vụ Trợ năng chưa được bật hoặc đã ngắt kết nối."
             )
 
-        // Ensure no stale request remains open before starting a new one.
-        cancelActive()
+        val gate = CompletableDeferred<Unit>()
+        release = gate
+        deadline = clockMs() + command.durationMs + timeoutPaddingMs
 
         val timeoutMs = command.durationMs + timeoutPaddingMs
         val result = withTimeoutOrNull(timeoutMs) {
@@ -106,6 +126,7 @@ class AccessibilityGestureDispatcher(
                 var registered = false
 
                 fun deliverOrBuffer(id: Long, result: GestureResult) {
+                    gate.complete(Unit)
                     val shouldResumeDirectly = synchronized(callbackLock) {
                         if (!registered) {
                             earlyResult = result
@@ -142,6 +163,7 @@ class AccessibilityGestureDispatcher(
                 )
 
                 if (requestId == null) {
+                    gate.complete(Unit)
                     if (continuation.isActive) {
                         continuation.resume(
                             GestureResult.Failed(

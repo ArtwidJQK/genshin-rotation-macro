@@ -1,5 +1,7 @@
 package com.artwidj.genshinmacro.domain.engine
 
+import com.artwidj.genshinmacro.domain.model.*
+import kotlinx.coroutines.test.*
 import com.artwidj.genshinmacro.domain.model.ActionType
 import com.artwidj.genshinmacro.domain.model.CalibrationProfile
 import com.artwidj.genshinmacro.domain.model.NormalizedPoint
@@ -370,5 +372,55 @@ class ExecutionCoordinatorTest {
         assertFalse(started)
         assertEquals(ExecutionPhase.ERROR, coordinator.state.value.phase)
         assertEquals(ExecutionErrorCode.SERVICE_DISCONNECTED, coordinator.state.value.error?.code)
+    }
+    @Test fun mixedParallelLoopsUseOneDispatchAndExactWaits() = runTest {
+        val fake = FakeGestureDispatcher()
+        val runner = DefaultExecutionCoordinator(fake, StandardTestDispatcher(testScheduler))
+        val p = NormalizedPoint(.2f,.3f)
+        val q = NormalizedPoint(.4f,.7f)
+        val step = RotationStep(label = "mixed", groups = listOf(
+            ActionGroup(mode = ExecutionMode.PARALLEL, actions = listOf(
+                RotationAction.Joystick(center = p, target = q, durationMs = 500),
+                RotationAction.Tap(point = q))),
+            ActionGroup(actions = listOf(RotationAction.Delay(durationMs = 60),
+                RotationAction.Drag(path = listOf(p,q,p),durationMs = 90,delayAfterMs = 40)))
+        ))
+        val r = sampleRotation().copy(steps = listOf(step), loop = LoopSettings(count = 3, intervalMs = 400))
+        assertTrue(runner.start(r, landscapeViewport, matchingCalibration))
+        advanceUntilIdle()
+        assertEquals(1100L, currentTime)
+        assertEquals(6, fake.dispatched.size)
+        val batch = fake.dispatched.first() as GestureCommand.Batch
+        assertEquals(listOf(500L,50L),batch.strokes.map { it.durationMs })
+        assertEquals(2,batch.strokes.first().points.size)
+        assertEquals(500L,batch.durationMs)
+        assertEquals("3/3",runner.state.value.loopText)
+    }
+
+    @Test fun infiniteStopDuringIntervalPreventsFurtherDispatch() = runTest {
+        val fake = FakeGestureDispatcher()
+        val runner = DefaultExecutionCoordinator(fake, StandardTestDispatcher(testScheduler))
+        val r = sampleRotation(1,0).copy(loop = LoopSettings(LoopMode.INFINITE,intervalMs = 100))
+        runner.start(r,landscapeViewport,matchingCalibration)
+        advanceTimeBy(250)
+        assertEquals("3/∞", runner.state.value.loopText)
+        assertFalse(runner.skip())
+        assertTrue(runner.stop())
+        advanceUntilIdle()
+        assertEquals(3,fake.dispatched.size)
+    }
+
+    @Test fun pauseInMixedStepNeverReplaysEarlierActions() = runTest {
+        val fake = FakeGestureDispatcher()
+        val runner = DefaultExecutionCoordinator(fake, StandardTestDispatcher(testScheduler))
+        val step = RotationStep(label = "s", groups = listOf(newGroup(),
+            ActionGroup(actions = listOf(RotationAction.Delay(durationMs = 120))), newGroup()))
+        runner.start(sampleRotation().copy(steps = listOf(step)),landscapeViewport,matchingCalibration)
+        runCurrent()
+        assertTrue(runner.pause())
+        assertTrue(runner.resume())
+        assertFalse(runner.resume())
+        advanceUntilIdle()
+        assertEquals(2,fake.dispatched.size)
     }
 }

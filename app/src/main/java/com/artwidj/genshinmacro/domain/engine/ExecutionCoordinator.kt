@@ -1,6 +1,7 @@
 package com.artwidj.genshinmacro.domain.engine
 
-import com.artwidj.genshinmacro.domain.model.ActionType
+import com.artwidj.genshinmacro.domain.model.LoopMode
+import kotlinx.coroutines.ensureActive
 import com.artwidj.genshinmacro.domain.model.CalibrationProfile
 import com.artwidj.genshinmacro.domain.model.CalibrationValidator
 import com.artwidj.genshinmacro.domain.model.Rotation
@@ -40,7 +41,7 @@ interface ExecutionCoordinator {
 
     /**
      * Pauses execution.
-     * - During an in-flight gesture: cancels waiting for that gesture; Resume retries the same step.
+     * - During an in-flight gesture: cancels waiting for that gesture; Resume retries the same coordinated operation.
      * - During post-step delay: cancels remaining delay; Resume advances cleanly to the next step.
      */
     suspend fun pause(): Boolean
@@ -86,6 +87,7 @@ interface ExecutionCoordinator {
 class DefaultExecutionCoordinator(
     private val gestureDispatcher: GestureDispatcher,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val permitted: (ViewportInfo) -> Boolean = { true },
     private val delayFn: suspend (Long) -> Unit = { delay(it) }
 ) : ExecutionCoordinator {
 
@@ -95,19 +97,16 @@ class DefaultExecutionCoordinator(
     private val _state = MutableStateFlow(ExecutionSnapshot())
     override val state: StateFlow<ExecutionSnapshot> = _state.asStateFlow()
 
-    private var activeJob: Job? = null
-    private var activeRunId: Long = 0L
-    private var activeRotation: Rotation? = null
-    private var activeViewport: ViewportInfo? = null
-    private var nextStepIndex: Int = 0
-    private var completedSteps: Int = 0
-    private var skippedSteps: Int = 0
-    private var skipConsumedForGeneration: Long = -1L
-    private var stepGeneration: Long = 0L
-    private var pauseRequested: Boolean = false
-    private var stopRequested: Boolean = false
-    private var pendingSkip: Boolean = false
-    private var inFlightKind: StepSubPhase = StepSubPhase.NONE
+    private var job: Job? = null
+    private var generation = 0L
+    private lateinit var rotation: Rotation
+    private lateinit var viewport: ViewportInfo
+    private var plan = emptyList<List<Operation>>()
+    private var step = 0
+    private var operation = 0
+    private var loop = 1L
+    private var interval = false
+    private var skipping = false
 
     override suspend fun start(
         rotation: Rotation,
@@ -119,19 +118,9 @@ class DefaultExecutionCoordinator(
             return@withLock false
         }
 
-        val runId = ++activeRunId
-        pauseRequested = false
-        stopRequested = false
-        pendingSkip = false
-        nextStepIndex = 0
-        completedSteps = 0
-        skippedSteps = 0
-        stepGeneration = 0L
-        skipConsumedForGeneration = -1L
-        inFlightKind = StepSubPhase.NONE
-
         _state.value = ExecutionSnapshot(
             phase = ExecutionPhase.PREPARING,
+            totalLoops = rotation.loop.count.takeIf { rotation.loop.mode == LoopMode.FIXED },
             rotationId = rotation.id,
             rotationName = rotation.name,
             currentStepIndex = 0,
@@ -181,383 +170,177 @@ class DefaultExecutionCoordinator(
             return@withLock false
         }
 
-        activeRotation = rotation
-        activeViewport = viewport
-        activeJob = launchExecutionLoop(runId, rotation, viewport)
+        plan = try {
+            rotation.steps.map { it.compile(viewport) }
+        } catch (e: IllegalArgumentException) {
+            failLocked(ExecutionErrorCode.INVALID_ROTATION, e.message ?: "Đường đi không hợp lệ.", null)
+            return false
+        }
+        this.rotation = rotation
+        this.viewport = viewport
+        step = 0
+        operation = 0
+        loop = 1
+        interval = false
+        skipping = false
+        launchLocked()
         true
     }
 
-    override suspend fun pause(): Boolean = lock.withLock {
-        val current = _state.value
-        if (!current.phase.canPause || stopRequested) return@withLock false
-
-        pauseRequested = true
-        // Invalidate the current run ID so the cancelled loop cannot mutate state late.
-        activeRunId += 1
-        // If pausing during post-step delay, resume should advance to the next step.
-        val advancePastCompletedStep = inFlightKind == StepSubPhase.WAITING_DELAY
-        if (advancePastCompletedStep) {
-            nextStepIndex = (nextStepIndex + 1).coerceAtMost(current.totalSteps)
-        }
-
-        val jobToCancel = activeJob
-        activeJob = null
+    private fun invalidateLocked() {
+        generation++
+        job?.cancel()
+        job = null
         gestureDispatcher.cancelActive()
-        jobToCancel?.cancel()
-
-        val rotation = activeRotation
-        val pausedIndex = nextStepIndex.coerceAtMost((current.totalSteps - 1).coerceAtLeast(0))
-        val pausedLabel = rotation?.steps?.getOrNull(pausedIndex)?.label
-
-        if (rotation != null && nextStepIndex >= rotation.steps.size) {
-            // Delay of the final step was interrupted by pause; complete cleanly.
-            completeLocked(rotation)
-            return@withLock true
-        }
-
-        _state.value = current.copy(
-            phase = ExecutionPhase.PAUSED,
-            currentStepIndex = pausedIndex,
-            currentStepLabel = pausedLabel,
-            subPhase = StepSubPhase.NONE,
-            completedSteps = completedSteps,
-            skippedSteps = skippedSteps,
-            statusMessage = if (advancePastCompletedStep) {
-                "Đã tạm dừng. Tiếp tục từ bước #${pausedIndex + 1}."
-            } else {
-                "Đã tạm dừng. Tiếp tục sẽ thử lại bước #${pausedIndex + 1}."
-            }
-        )
-        true
     }
 
-    override suspend fun resume(): Boolean = lock.withLock {
-        val current = _state.value
-        if (!current.phase.canResume) return@withLock false
-
-        val rotation = activeRotation ?: return@withLock false
-        val viewport = activeViewport ?: return@withLock false
-
-        if (!gestureDispatcher.connectionState.value.connected) {
-            failLocked(
-                code = ExecutionErrorCode.SERVICE_DISCONNECTED,
-                message = "Không thể tiếp tục: Dịch vụ Trợ năng đã ngắt kết nối.",
-                stepIndex = nextStepIndex
-            )
-            return@withLock false
-        }
-
-        if (nextStepIndex >= rotation.steps.size) {
-            completeLocked(rotation)
-            return@withLock true
-        }
-
-        pauseRequested = false
-        stopRequested = false
-        pendingSkip = false
-        val runId = ++activeRunId
-        activeJob = launchExecutionLoop(runId, rotation, viewport)
-        true
+    private fun publish(phase: ExecutionPhase, message: String, sub: StepSubPhase = StepSubPhase.NONE) {
+        _state.value = state.value.copy(phase = phase, currentStepIndex = step,
+            currentStepLabel = rotation.steps[step].label, loop = loop, betweenLoops = interval,
+            subPhase = sub, statusMessage = message)
     }
 
-    override suspend fun skip(): Boolean = lock.withLock {
-        val current = _state.value
-        if (!current.phase.canSkip || stopRequested) return@withLock false
-
-        val rotation = activeRotation ?: return@withLock false
-        val viewport = activeViewport ?: return@withLock false
-
-        if (current.phase == ExecutionPhase.PAUSED) {
-            // Advance strictly one step while remaining paused (or complete if last step).
-            skippedSteps += 1
-            nextStepIndex += 1
-            if (nextStepIndex >= rotation.steps.size) {
-                completeLocked(rotation)
-            } else {
-                _state.value = current.copy(
-                    currentStepIndex = nextStepIndex,
-                    currentStepLabel = rotation.steps[nextStepIndex].label,
-                    skippedSteps = skippedSteps,
-                    statusMessage = "Đã bỏ qua 1 bước. Đang tạm dừng ở bước #${nextStepIndex + 1}."
-                )
-            }
-            return@withLock true
+    // Returns false at the terminal boundary. An interval belongs to the completed loop.
+    private fun advance(skipped: Boolean = false): Boolean {
+        if (interval) {
+            interval = false
+            loop++
+            step = 0
+            return true
         }
-
-        // RUNNING: guard against double-skip on the same step generation.
-        if (pendingSkip || skipConsumedForGeneration == stepGeneration) {
-            return@withLock false
-        }
-        pendingSkip = true
-        skipConsumedForGeneration = stepGeneration
-        skippedSteps += 1
-        activeRunId += 1
-
-        val jobToCancel = activeJob
-        activeJob = null
-        gestureDispatcher.cancelActive()
-        jobToCancel?.cancel()
-
-        nextStepIndex += 1
-        pendingSkip = false
-
-        if (nextStepIndex >= rotation.steps.size) {
-            completeLocked(rotation)
-            return@withLock true
-        }
-
-        _state.value = current.copy(
-            currentStepIndex = nextStepIndex,
-            currentStepLabel = rotation.steps[nextStepIndex].label,
-            subPhase = StepSubPhase.NONE,
-            skippedSteps = skippedSteps,
-            statusMessage = "Đang bỏ qua sang bước #${nextStepIndex + 1}."
-        )
-
-        val runId = activeRunId
-        activeJob = launchExecutionLoop(runId, rotation, viewport)
-        true
-    }
-
-    override suspend fun stop(reason: String): Boolean {
-        val jobToJoin: Job?
-        val runIdSnapshot: Long
-        lock.withLock {
-            val current = _state.value
-            if (!current.phase.canStop) return false
-
-            stopRequested = true
-            pauseRequested = false
-            pendingSkip = false
-            runIdSnapshot = ++activeRunId
-            jobToJoin = activeJob
-            activeJob = null
-
-            _state.value = current.copy(
-                phase = ExecutionPhase.STOPPING,
-                subPhase = StepSubPhase.NONE,
-                statusMessage = "Đang dừng..."
-            )
-            gestureDispatcher.cancelActive()
-            jobToJoin?.cancel()
-        }
-
-        if (jobToJoin != null) {
-            try {
-                jobToJoin.join()
-            } catch (_: Exception) {
-                // Already cancelled/completed.
-            }
-        }
-
-        lock.withLock {
-            if (activeRunId == runIdSnapshot) {
-                activeRotation = null
-                activeViewport = null
-                inFlightKind = StepSubPhase.NONE
-                stopRequested = false
-                _state.value = _state.value.copy(
-                    phase = ExecutionPhase.STOPPED,
-                    subPhase = StepSubPhase.NONE,
-                    completedSteps = completedSteps,
-                    skippedSteps = skippedSteps,
-                    error = null,
-                    statusMessage = reason
-                )
-            }
+        if (!skipped && ++operation < plan[step].size) return true
+        operation = 0
+        val s = state.value
+        _state.value = if (skipped) s.copy(skippedSteps = s.skippedSteps + 1)
+            else s.copy(completedSteps = s.completedSteps + 1)
+        if (step < plan.lastIndex) step++
+        else if (s.totalLoops == null || loop < s.totalLoops) interval = true
+        else {
+            publish(ExecutionPhase.COMPLETED, "Hoàn tất $loop vòng.")
+            job = null
+            return false
         }
         return true
     }
 
+    override suspend fun pause() = lock.withLock {
+        val current = state.value
+        if (!current.phase.canPause) return false
+        invalidateLocked()
+        if (current.subPhase == StepSubPhase.WAITING_DELAY && !advance()) return true
+        publish(ExecutionPhase.PAUSED, if (current.subPhase == StepSubPhase.DISPATCHING_GESTURE)
+            "Tiếp tục sẽ thử lại cử chỉ đang dở." else "Đang tạm dừng.")
+        true
+    }
+
+    override suspend fun resume() = lock.withLock {
+        if (!state.value.phase.canResume) return false
+        if (!gestureDispatcher.connectionState.value.connected) {
+            failLocked(ExecutionErrorCode.SERVICE_DISCONNECTED, "Trợ năng đã ngắt kết nối.", step)
+            return false
+        }
+        launchLocked()
+        true
+    }
+
+    override suspend fun skip() = lock.withLock {
+        val phase = state.value.phase
+        if (!phase.canSkip || interval || skipping) return false
+        invalidateLocked()
+        skipping = phase == ExecutionPhase.RUNNING
+        if (advance(skipped = true)) {
+            publish(phase, "Đã bỏ qua một bước.")
+            if (skipping) launchLocked()
+        }
+        true
+    }
+
+    override suspend fun stop(reason: String): Boolean = withContext(NonCancellable) {
+        val old = lock.withLock {
+            if (!state.value.phase.canStop) return@withContext false
+            val previous = job
+            _state.value = state.value.copy(phase = ExecutionPhase.STOPPING)
+            invalidateLocked()
+            previous
+        }
+        old?.join()
+        lock.withLock {
+            _state.value = state.value.copy(phase = ExecutionPhase.STOPPED,
+                subPhase = StepSubPhase.NONE, statusMessage = reason)
+        }
+        true
+    }
+
     override suspend fun onServiceDisconnected(message: String) {
         lock.withLock {
-            if (!_state.value.phase.isActive && _state.value.phase != ExecutionPhase.PREPARING) {
-                return@withLock
+            if (state.value.phase.canStop) {
+                invalidateLocked()
+                failLocked(ExecutionErrorCode.SERVICE_DISCONNECTED, message, step)
             }
-            val failedIndex = nextStepIndex
-            stopRequested = true
-            activeRunId += 1
-            val jobToCancel = activeJob
-            activeJob = null
-            gestureDispatcher.cancelActive()
-            jobToCancel?.cancel()
-            failLocked(
-                code = ExecutionErrorCode.SERVICE_DISCONNECTED,
-                message = message,
-                stepIndex = failedIndex
-            )
         }
     }
 
-    override suspend fun resetToIdle(): Boolean = lock.withLock {
-        if (_state.value.phase.isActive) return@withLock false
-        activeRotation = null
-        activeViewport = null
-        nextStepIndex = 0
-        completedSteps = 0
-        skippedSteps = 0
+    override suspend fun resetToIdle() = lock.withLock {
+        if (state.value.phase.isActive) return false
         _state.value = ExecutionSnapshot()
         true
     }
 
-    private fun launchExecutionLoop(
-        runId: Long,
-        rotation: Rotation,
-        viewport: ViewportInfo
-    ): Job = scope.launch {
-        try {
-            while (true) {
-                val step: RotationStep
-                val stepIndex: Int
-                lock.withLock {
-                    if (activeRunId != runId || stopRequested || pauseRequested) return@launch
-                    stepIndex = nextStepIndex
-                    if (stepIndex >= rotation.steps.size) {
-                        completeLocked(rotation)
-                        return@launch
+    private fun launchLocked() {
+        val token = ++generation
+        publish(ExecutionPhase.RUNNING, "Đang chạy")
+        job = scope.launch {
+            try {
+                while (true) {
+                    val op = lock.withLock {
+                        if (token != generation) return@launch
+                        if (!permitted(viewport)) {
+                            failLocked(ExecutionErrorCode.CALIBRATION_MISMATCH, "Màn hình hoặc quyền đã thay đổi.", step)
+                            return@launch
+                        }
+                        if (!gestureDispatcher.connectionState.value.connected) {
+                            failLocked(ExecutionErrorCode.SERVICE_DISCONNECTED, "Trợ năng đã ngắt kết nối.", step)
+                            return@launch
+                        }
+                        skipping = false
+                        val next = if (interval) Operation(waitMs = rotation.loop.intervalMs) else plan[step][operation]
+                        publish(ExecutionPhase.RUNNING,
+                            if (interval) "Nghỉ giữa vòng" else "${rotation.steps[step].label} · ${operation+1}/${plan[step].size}",
+                            if (next.gesture == null) StepSubPhase.WAITING_DELAY else StepSubPhase.DISPATCHING_GESTURE)
+                        next
                     }
-                    step = rotation.steps[stepIndex]
-                    stepGeneration += 1
-                    inFlightKind = StepSubPhase.DISPATCHING_GESTURE
-                    _state.value = ExecutionSnapshot(
-                        phase = ExecutionPhase.RUNNING,
-                        rotationId = rotation.id,
-                        rotationName = rotation.name,
-                        currentStepIndex = stepIndex,
-                        totalSteps = rotation.steps.size,
-                        currentStepLabel = step.label,
-                        subPhase = StepSubPhase.DISPATCHING_GESTURE,
-                        completedSteps = completedSteps,
-                        skippedSteps = skippedSteps,
-                        statusMessage = "Đang chạy bước #${stepIndex + 1}: ${step.label}"
-                    )
-                }
-
-                // validateForExecution() guarantees every step is simple at start.
-                val simple = requireNotNull(step.asSimple())
-                val screenPoint = viewport.denormalize(simple.point)
-                if (screenPoint == null) {
+                    ensureActive()
+                    val result = if (op.gesture != null) gestureDispatcher.dispatch(op.gesture) else {
+                        if (op.waitMs > 0) delayFn(op.waitMs)
+                        else delay(1) // yield even with a synchronous fake dispatcher and zero interval
+                        null
+                    }
                     lock.withLock {
-                        if (activeRunId == runId) {
-                            failLocked(
-                                code = ExecutionErrorCode.OUT_OF_BOUNDS_COORDINATE,
-                                message = "Tọa độ bước #${stepIndex + 1} nằm ngoài vùng màn hình.",
-                                stepIndex = stepIndex
-                            )
+                        if (token != generation) return@launch
+                        if (result is GestureResult.Failed) {
+                            failLocked(if (result.reason == GestureFailureReason.SERVICE_DISCONNECTED)
+                                ExecutionErrorCode.SERVICE_DISCONNECTED else ExecutionErrorCode.DISPATCH_FAILED,
+                                result.message, step)
+                            return@launch
                         }
-                    }
-                    return@launch
-                }
-
-                val command = when (simple.actionType) {
-                    ActionType.TAP -> GestureCommand.Tap(point = screenPoint)
-                    ActionType.HOLD -> GestureCommand.Hold(
-                        point = screenPoint,
-                        durationMs = simple.holdDurationMs
-                    )
-                }
-
-                val result = gestureDispatcher.dispatch(command)
-
-                // Check cancellation / superseded run before interpreting result.
-                val abortAfterDispatch = lock.withLock {
-                    if (activeRunId != runId || stopRequested || pauseRequested) {
-                        true
-                    } else {
-                        when (result) {
-                            is GestureResult.Completed -> {
-                                completedSteps += 1
-                                inFlightKind = StepSubPhase.WAITING_DELAY
-                                _state.value = _state.value.copy(
-                                    subPhase = StepSubPhase.WAITING_DELAY,
-                                    completedSteps = completedSteps,
-                                    statusMessage = if (simple.delayAfterMs > 0L) {
-                                        "Chờ ${simple.delayAfterMs} ms sau bước #${stepIndex + 1}."
-                                    } else {
-                                        "Hoàn tất bước #${stepIndex + 1}."
-                                    }
-                                )
-                                false
-                            }
-                            is GestureResult.Failed -> {
-                                val errorCode = if (result.reason == GestureFailureReason.SERVICE_DISCONNECTED) {
-                                    ExecutionErrorCode.SERVICE_DISCONNECTED
-                                } else {
-                                    ExecutionErrorCode.DISPATCH_FAILED
-                                }
-                                failLocked(
-                                    code = errorCode,
-                                    message = result.message,
-                                    stepIndex = stepIndex
-                                )
-                                true
-                            }
-                        }
+                        if (!advance()) return@launch
+                        publish(ExecutionPhase.RUNNING, "Đang chạy")
                     }
                 }
-                if (abortAfterDispatch) return@launch
-
-                if (simple.delayAfterMs > 0L) {
-                    delayFn(simple.delayAfterMs)
-                }
-
-                lock.withLock {
-                    if (activeRunId != runId || stopRequested || pauseRequested) return@launch
-                    inFlightKind = StepSubPhase.NONE
-                    nextStepIndex = stepIndex + 1
-                }
-            }
-        } catch (ce: CancellationException) {
-            withContext(NonCancellable) {
-                gestureDispatcher.cancelActive()
-            }
-            throw ce
-        } catch (ex: Exception) {
-            lock.withLock {
-                if (activeRunId == runId && !stopRequested && !pauseRequested) {
-                    failLocked(
-                        code = ExecutionErrorCode.UNEXPECTED_ERROR,
-                        message = ex.message ?: "Lỗi không xác định trong bộ thực thi.",
-                        stepIndex = nextStepIndex
-                    )
+            } catch (e: Exception) {
+                withContext(NonCancellable) {
+                    lock.withLock {
+                        if (token == generation) failLocked(ExecutionErrorCode.UNEXPECTED_ERROR,
+                            e.message ?: "Không thể chạy.", step)
+                    }
                 }
             }
         }
     }
 
-    private fun completeLocked(rotation: Rotation) {
-        activeJob = null
-        activeRotation = null
-        activeViewport = null
-        inFlightKind = StepSubPhase.NONE
-        pauseRequested = false
-        stopRequested = false
-        _state.value = ExecutionSnapshot(
-            phase = ExecutionPhase.COMPLETED,
-            rotationId = rotation.id,
-            rotationName = rotation.name,
-            currentStepIndex = (rotation.steps.size - 1).coerceAtLeast(0),
-            totalSteps = rotation.steps.size,
-            currentStepLabel = null,
-            subPhase = StepSubPhase.NONE,
-            completedSteps = completedSteps,
-            skippedSteps = skippedSteps,
-            statusMessage = "Đã hoàn tất chuỗi thao tác ($completedSteps bước thực hiện, $skippedSteps bỏ qua)."
-        )
-    }
-
     private fun failLocked(code: ExecutionErrorCode, message: String, stepIndex: Int?) {
-        activeJob = null
-        activeRotation = null
-        activeViewport = null
-        inFlightKind = StepSubPhase.NONE
-        pauseRequested = false
-        stopRequested = false
-        _state.value = _state.value.copy(
-            phase = ExecutionPhase.ERROR,
-            subPhase = StepSubPhase.NONE,
-            error = ExecutionError(code = code, message = message, stepIndex = stepIndex),
-            statusMessage = message
-        )
+        job = null
+        _state.value = state.value.copy(phase = ExecutionPhase.ERROR, subPhase = StepSubPhase.NONE,
+            error = ExecutionError(code, message, stepIndex), statusMessage = message)
     }
 }

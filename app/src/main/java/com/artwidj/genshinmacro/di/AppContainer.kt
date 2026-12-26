@@ -21,7 +21,7 @@ object AppContainer {
     private const val KEY_ACTIVE_ROTATION_ID = "active_rotation_id"
     private const val KEY_INCLUDE_SYSTEM_INSETS = "include_system_insets"
 
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     @Volatile
     private var initialized: Boolean = false
@@ -40,7 +40,9 @@ object AppContainer {
     val includeSystemInsets: kotlinx.coroutines.flow.StateFlow<Boolean> = _includeSystemInsets
 
     val executionCoordinator: ExecutionCoordinator = DefaultExecutionCoordinator(
-        gestureDispatcher = gestureDispatcher
+        gestureDispatcher = gestureDispatcher,
+        dispatcher = Dispatchers.Main.immediate,
+        permitted = { com.artwidj.genshinmacro.OverlayService.allowed(it) }
     )
 
     fun setIncludeSystemInsets(include: Boolean) {

@@ -96,10 +96,10 @@ class SchemaV2Test {
     }
 
     @Test
-    fun `complex steps and loops are saveable but not executable yet`() {
+    fun `complex steps and loops support execution`() {
         val rotation = complex()
         assertTrue(rotation.validateForSave().isEmpty())
-        assertEquals(2, rotation.validateForExecution().size)
+        assertEquals(emptyList<String>(), rotation.validateForExecution())
     }
 
     @Test
