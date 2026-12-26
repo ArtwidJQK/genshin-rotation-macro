@@ -1,101 +1,32 @@
-## Active redesign — v0.4 Elegant Rotation Builder
+# v0.4.0 (4) · redesign/v0.4-elegant-builder
 
-**User-approved direction:** See [PRODUCT_UX_SPEC_v0.4.md](../docs/PRODUCT_UX_SPEC_v0.4.md).  
-**Status:** V0.4-A implemented, unit tests and Android build verified; vivo X200s acceptance pending.
-**Working branch:** redesign/v0.4-elegant-builder  
-**Base:** main at 56fbfb164bcfe402069ceb4ae72a19ab7a34b7c1
+**DEVICE ACCEPTANCE PENDING** on vivo X200s / OriginOS. Use the [one-install plan](../docs/TEST_PLAN.md) only after checking that the Android Build artifact is from the intended commit. Debug keys can differ. Export all rotations outside the app before any uninstall.
 
-The user reports that the current app is functionally usable but does not match the intended UX. The current calibration screen is a simulated aspect-ratio pad; the user requires real-screen overlay calibration. The prior v1 RotationStep model was single-action-per-step; v2 now represents multiple actions and parallel groups.
+## Baseline and delivery
 
-Approved scope:
-- Hybrid rotation/step/action builder with exact editing, stable IDs, reorder, duplicate, delete, Undo/Redo and safe drafts.
-- Real-screen full-screen touch-capture calibration overlay; numbered markers; free placement and step assignment; marker reassignment; drag and numeric X/Y editing; all markers visible/manageable; Done/Cancel.
-- Sequential, parallel and mixed action groups; TAP, HOLD, SWIPE/DRAG, joystick path and DELAY.
-- Fixed N or infinite rotation loops with inter-loop delay and compact loop progress.
-- Compact Glass floating controller stays compact by default.
-- Elegant Liquid Glass visual system: spacious, layered, restrained pastel accents, careful motion and curated personalization.
-- Preserve all privacy/safety boundaries and P1 touch-pass-through outside Calibration.
+The starting tip was 337f3c9, five commits ahead of main and one behind. The main-only merge 1b5c31e had no file delta from the merge base. No integration was needed. The GitHub job log for [Build 47](https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/51993413810) contained 26 passing tests on d1aa536. The later tip only recorded evidence.
 
-Important implementation constraints:
-- Current v1 JSON contains one action per step. Add a v2 schema and lossless v1 migration; do not discard existing user rotations.
-- Parallel actions must compile into coordinated multi-stroke gestures where supported. Do not fake concurrency with independent dispatch calls.
-- Calibration intentionally captures touch only while its explicit full-screen mode is active. It must not read screen content, screenshots, OCR, UI trees or game process state.
-- Do not reintroduce FLAG_BLUR_BEHIND or setBlurBehindRadius; this caused broad blur on vivo X200s.
-- Hide/reposition the GRM bubble during calibration and prevent it from covering navigation or editor controls.
-- Device acceptance on vivo X200s is required; CI alone is not device proof.
+The owner authorized A through F together, superseding earlier requests to wait between phases. The [approved product spec](../docs/PRODUCT_UX_SPEC_v0.4.md) supersedes the historical single-action and simulated picker plans. Main and release signing remain untouched.
 
-Next implementation order: V0.4-A data model/schema migration and unit tests; V0.4-B builder; V0.4-C real-screen calibration; V0.4-D gesture compiler/loops; V0.4-E design system and motion; V0.4-F device acceptance. See the product spec for full requirements.
+| Phase | Implementation | Evidence and remaining checks |
+|---|---|---|
+| A · 0a64a36 | RotationModels, RotationJsonCodec, LocalRotationRepository | SchemaV2Test and RotationStorageTest cover v1/v2, malformed values, bounds, backup, CRUD and interrupted temporary writes. Confirm device upgrade. |
+| B · 0a994b5 | RotationListScreen, RotationEditorScreen, Editing, Draft | EditingTest covers 100 steps, stable IDs, conversions, bounded undo, branching and stale draft protection. Verify keyboard, scrolling and actual process recovery. |
+| C · 308ebcc | CalibrationScreen, CalibrationLayer, Markers, CalibrationModels, ViewportHelper, OverlayService | MarkerTest and CalibrationModelsTest cover identity, free paths, coordinates, insets and mismatch. Verify touch capture/release and display offsets in both orientations. |
+| D · d9ef12e | Compiler, ExecutionCoordinator, ExecutionState, AccessibilityGestureDispatcher, GestureAccessibilityService | ExecutionCoordinatorTest covers fake dispatch, batch timing, controls, loops and disconnection. Verify Android delivery, active-stroke behavior and interruption. |
+| E · aa420bc | Theme, GlassComponents, DashboardScreen, MainActivity, OverlayService | Source and build checks. Physical interaction, contrast, motion, large type and bubble placement still need review. |
+| F · 8cb0d5c and review commits | HardeningInfoScreen, GestureTestScreen, tools/check-debug.sh, docs | Test report and packaged permissions checked separately. No running emulator or device. No release. |
 
-# Current Project Status
+## Verification
 
-**Last updated:** 2026-12-27
-**Repository:** https://github.com/ArtwidJQK/genshin-rotation-macro  
-**App version:** `0.2.0` (`versionCode = 2`)  
-**Current phase:** P0 & P1 COMPLETE (USER CONFIRMED); P2–P7 SOURCE IMPLEMENTED / UNIT TESTED / BUILD VERIFIED — **awaiting vivo X200s device testing**
+JDK 17, Gradle 8.9 and Android SDK 35 were installed in the workspace. The first build required proxy configuration, the full JDK for jlink and the environment trust store. A missing dashboard import and lint findings were corrected. Run `gradle testDebugUnitTest assembleDebug lintDebug` then `tools/check-debug.sh` with ANDROID_HOME set. The repository workflow runs JVM checks and assembleDebug on redesign source pushes and uploads a test-batch ZIP. Verify each final SHA in GitHub Actions. A green check on an earlier commit is insufficient.
 
-## V0.4-A (branch `redesign/v0.4-elegant-builder`)
+Local JVM XML reports show 41 passed, zero skipped or failed (10 schema, 5 storage, 4 editing, 3 viewport, 2 marker and 17 engine). Debug build and packaged capability check passed. No new Gradle dependencies. No runtime permission additions. ADB listed no devices and the host had no KVM acceleration.
 
-- IMPLEMENTED: schema v2, v1 migration, loop/group validation, safer storage.
-- Claude reported 16/16 standalone JVM tests before review changes. Dot review preserves dormant TAP hold timing, prevents coordinate rounding in the editor, rejects non-integer/coerced schema versions, and corrects backup warnings; tests added/extended. Dot compiled the pure Kotlin domain/storage sources and ran all 26 JVM tests (SchemaV2 8, RotationStorage 5, CalibrationModels 3, ExecutionCoordinator 10): PASS. GitHub Actions independently verified all 26 tests.
-- **CI #47: SUCCESS** — `testDebugUnitTest assembleDebug`, all 26 tests PASS; build commit `d1aa536d83c426304a7708e0ba731eabbfd645d9`. [Workflow run](https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/51993413810). [Debug APK ZIP](https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/51993413810/artifacts/17929822746) (9,370,267 bytes; expires 2027-01-25 18:58 UTC). Device not tested.
-- Next: targeted V0.4-A migration/import and TAP/HOLD regression check on vivo X200s; then V0.4-B builder. The redesign-only push trigger packages the debug test APK automatically; main behavior is unchanged.
-- Before installing a new debug APK, export rotations: CI debug signing may differ, forcing an uninstall.
+## Review and limitations
 
-## Milestone status summary
-
-| Phase | Focus | Verification Level | Notes |
-|---|---|---|---|
-| P0 | Bootstrap | **USER CONFIRMED** | Cloud build, APK install, and launch verified on vivo X200s |
-| P1 | App Shell & Floating Overlay | **USER CONFIRMED** | All interaction, blur-removal, permission lifecycle, and portrait/landscape checks passed on vivo X200s |
-| P2 | Gesture Test Harness | **BUILD VERIFIED** (device: **NOT VERIFIED**) | Minimal `GestureAccessibilityService` (`canPerformGestures="true"` only), `AccessibilityGestureDispatcher`, and controlled `GestureTestScreen` implemented |
-| P3 | Hybrid Execution Engine | **UNIT TESTED (10/10)** / **BUILD VERIFIED** (device: **NOT VERIFIED**) | Full state machine (`IDLE`..`ERROR`), single-loop `Mutex` + `activeRunId`, Pause/Resume/Skip/Stop, disconnect safety, overlay controls wired |
-| P4 | Rotation Editor & Local Storage | **UNIT TESTED (5/5)** / **BUILD VERIFIED** (device: **NOT VERIFIED**) | CRUD, duplicate, reorder, TAP/HOLD config, validation, versioned JSON v1 codec, atomic disk writes, corruption backup, clipboard JSON import/export |
-| P5 | Coordinate Calibration | **UNIT TESTED (3/3)** / **BUILD VERIFIED** (device: **NOT VERIFIED**) | Normalized coords, viewport/inset profiles, mismatch blocking, visual tap picker & step preview, persisted `includeSystemInsets` preference |
-| P6 | vivo X200s Device Hardening | **SOURCE IMPLEMENTED** (device: **NOT VERIFIED**) | Overlay `onConfigurationChanged` re-clamping, `onDestroy` engine stop, notification emergency stop, in-app OriginOS checklist (`HardeningInfoScreen`) |
-| P7 | Release Readiness | **BUILD VERIFIED** (signing/release: **PENDING USER APPROVAL**) | `versionCode = 2`, `versionName = "0.2.0"`, `BuildConfig`, `proguard-rules.pro`, env-var signing config, optional `release_unsigned` CI input, `docs/RELEASE_GUIDE.md` |
-
-## Latest CI & APK artifact evidence
-
-Commit: `5fb691ec01adb30b18bf9f16d30ca5a811bc158f`
-
-- **Build #45** (`push`, run ID `51621111527`): **SUCCESS** — `gradle testDebugUnitTest assembleDebug` (1m21s)
-  - URL: https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/51621111527
-- **Build #46** (`workflow_dispatch`, `build_target=debug`, run ID `51621156929`): **SUCCESS** (1m20s)
-  - URL: https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/51621156929
-  - Unit tests: **18/18 PASSED** (`CalibrationModelsTest` 3/3, `RotationStorageTest` 5/5, `ExecutionCoordinatorTest` 10/10)
-  - Kotlin compiler warnings: **0**
-  - **Artifact:** `genshin-rotation-macro-test-batch-run-46`
-  - **Artifact ID:** `17783051334`
-  - **Size:** `9,346,827` bytes (~8.91 MB)
-  - **Expires:** `2027-01-23T16:07:25Z`
-
-Prior failed run (resolved in `5fb691e`):
-- **Build #44** (`push`, run ID `51620522737`, commit `0642484`): **FAILURE** — 17/18 tests passed; `rapid double skip while running does not double skip` failed (`expected:<1> but was:<0>`) because `skippedSteps` was not emitted synchronously before the next coroutine loop started. Fixed in `5fb691e`.
-
-Historical P1 evidence:
-- Build #42 (`51614500413`, commit `7c13e09`): push validation SUCCESS (blur-removal build).
-- Build #43 (`51614825809`, commit `04532a8`): manual `workflow_dispatch` SUCCESS (`genshin-rotation-macro-test-batch-run-43`, artifact ID `17779207842`).
-- P1 user-reported device acceptance on vivo X200s: **ALL PASS** (including orientation check & permission revocation/recovery).
-
-## Decisions & constraints preserved
-
-- **Blur regression:** Do NOT reintroduce `FLAG_BLUR_BEHIND` or `setBlurBehindRadius`.
-- **Safety boundaries:** Zero `INTERNET` permission, zero storage permissions, `android:allowBackup="false"`, `canPerformGestures="true"` only (`canRetrieveWindowContent="false"`, zero event subscriptions).
-- **No fabricated device claims:** None of P2–P7 have been run on the physical vivo X200s yet. Do not mark P2–P7 complete until the user executes the checklist in `docs/TEST_PLAN.md` and confirms results.
-- **No external release:** Do not publish a GitHub Release or sign with production keys without explicit user approval.
-
-## Known limitations
-
-1. `AccessibilityService.dispatchGesture` has no safe mid-stroke abort handle without injecting a cancelling synthetic touch; `cancelActive()` detaches callbacks and prevents subsequent steps immediately.
-2. `FOREGROUND_SERVICE_SPECIAL_USE` requires separate Google Play review if ever distributed via Play Store.
-3. No automated instrumented UI tests or physical OriginOS testing run inside this cloud environment.
-
-## Next action
-
-User downloads artifact **`genshin-rotation-macro-test-batch-run-46`** (Build #46), installs `v0.2.0` on vivo X200s, and runs the consolidated **P2–P6** device test checklist in [docs/TEST_PLAN.md](../docs/TEST_PLAN.md) (starting with the controlled in-app P2 Gesture Test screen — **not** Genshin Impact).
-- V0.4-A Reject coercive migration and trailing input, sync backups and test interrupted writes. Device acceptance pending.
-- V0.4-B Add hierarchical builder, timing view and recoverable draft history. Device acceptance pending.
-- V0.4-C Replace simulated picker with explicit foreground marker and path calibration. Device acceptance pending.
-- V0.4-D Compile coordinated strokes and run cancellable operation cursors across loops. Device acceptance pending.
-- V0.4-E Refocus workspace, introduce adaptive glass tokens and compact execution controls. Device acceptance pending.
-- V0.4-F Persist appearance, extend controlled targets, cover lifecycle gates and document acceptance. Device acceptance pending.
+- The review identified coercive legacy parsing, out-of-window endpoint mapping, old cancellation callbacks, a scrollable exit row and stale draft collision risk. The fixes include bounded coordinates, detached request isolation, pinned exits, stale-write checks and extra regression tests.
+- Android can finish an accepted stroke. Explicit Resume retries an interrupted gesture, consuming an interrupted wait. Skip removes one step, unavailable during loop intervals. Stop, disconnection, configuration changes and screen lock do not auto-resume.
+- The controller and dashboard provide Stop. Notification actions depend on OS visibility. Android 13+ may hide foreground notifications in the drawer. No notification permission was added. Check OriginOS battery and overlay restrictions before long loops.
+- Paths are indivisible when assigning markers. Free paths never execute. Draft history is in memory. Reopen the same workspace to recover a flushed snapshot. Calibration and rotation are separate atomic files. Read [technical details](../docs/TECHNICAL_SPEC.md) before changing their commit order.
+- Emulated optical depth uses color and elevation only. No window blur. No inspection of target content. Game terms and enforcement risk remain with the user.

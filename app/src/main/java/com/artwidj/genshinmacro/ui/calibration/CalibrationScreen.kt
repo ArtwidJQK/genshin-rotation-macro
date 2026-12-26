@@ -13,31 +13,69 @@ import com.artwidj.genshinmacro.domain.model.*
 import com.artwidj.genshinmacro.ui.components.*
 
 @Composable
-fun CalibrationScreen(v: ViewportInfo, draft: Draft, test: () -> Unit, start: () -> Unit, back: () -> Unit) {
+fun CalibrationScreen(
+    v: ViewportInfo,
+    draft: Draft,
+    test: () -> Unit,
+    start: () -> Unit,
+    back: () -> Unit,
+) {
     val profiles by AppContainer.calibrationRepository.profiles.collectAsState()
     val insets by AppContainer.includeSystemInsets.collectAsState()
     val state by AppContainer.executionCoordinator.state.collectAsState()
     var warning by remember { mutableStateOf("") }
     LaunchedEffect(draft.closed) { if (draft.closed) back() }
     AmbientBackground {
-        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(
+            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             ScreenHeader("Hiệu chỉnh", draft.value.name, back)
-            Text("Quyền hiển thị trên ứng dụng khác cho phép đặt điểm trực tiếp. Chuyển tới màn hình cần dùng rồi nhấn Đặt điểm. Lớp phủ sẽ nhận mọi chạm, không đọc nội dung.")
-            Text("Xong lưu cả chuỗi và vùng đo. Hủy bỏ toàn bộ bản nháp. Tắt bảng nổi trong thông báo để thoát khẩn cấp.")
+            Text(
+                "Quyền hiển thị trên ứng dụng khác cho phép đặt điểm trực tiếp. Chuyển tới màn hình cần dùng rồi nhấn Đặt điểm. Lớp phủ sẽ nhận mọi chạm, không đọc nội dung."
+            )
+            Text(
+                "Xong lưu cả chuỗi và vùng đo. Hủy bỏ toàn bộ bản nháp. Tắt bảng nổi trong thông báo để thoát khẩn cấp."
+            )
             if (state.phase.isActive) Text("Dừng chuỗi trước khi đặt điểm.")
             Button(onClick = start, enabled = !state.phase.isActive) { Text("Mở nút đặt điểm") }
             OutlinedButton(test) { Text("Chuyển đến vùng thử cử chỉ") }
             GlassCard {
                 Text("${v.orientation.displayName}   ·   ${v.widthPx} × ${v.heightPx} px")
-                Text("Lề L/T/R/B   ${v.insetLeftPx} / ${v.insetTopPx} / ${v.insetRightPx} / ${v.insetBottomPx} px")
-                Text(CalibrationValidator.validate(profiles[v.orientation], v.orientation, v).message)
+                Text(
+                    "Lề L/T/R/B   ${v.insetLeftPx} / ${v.insetTopPx} / ${v.insetRightPx} / ${v.insetBottomPx} px"
+                )
+                Text(
+                    CalibrationValidator.validate(profiles[v.orientation], v.orientation, v).message
+                )
                 Text("Trừ tai thỏ và thanh hệ thống (Android 11+)")
-                Switch(insets, { AppContainer.setIncludeSystemInsets(it) }, enabled = android.os.Build.VERSION.SDK_INT >= 30 && !state.phase.isActive)
-                TextButton({ if (!AppContainer.calibrationRepository.saveProfile(CalibrationProfile(v.orientation,v))) warning = "Không thể lưu" },
-                    enabled = !state.phase.isActive) { Text("Lưu riêng vùng đo") }
-                TextButton({ if (!AppContainer.calibrationRepository.clearProfile(v.orientation)) warning = "Không thể xóa" },
-                    enabled = !state.phase.isActive) { Text("Xóa vùng đo") }
+                Switch(
+                    insets,
+                    { AppContainer.setIncludeSystemInsets(it) },
+                    enabled = android.os.Build.VERSION.SDK_INT >= 30 && !state.phase.isActive,
+                )
+                TextButton(
+                    {
+                        if (
+                            !AppContainer.calibrationRepository.saveProfile(
+                                CalibrationProfile(v.orientation, v)
+                            )
+                        )
+                            warning = "Không thể lưu"
+                    },
+                    enabled = !state.phase.isActive,
+                ) {
+                    Text("Lưu riêng vùng đo")
+                }
+                TextButton(
+                    {
+                        if (!AppContainer.calibrationRepository.clearProfile(v.orientation))
+                            warning = "Không thể xóa"
+                    },
+                    enabled = !state.phase.isActive,
+                ) {
+                    Text("Xóa vùng đo")
+                }
                 Text(warning)
             }
         }

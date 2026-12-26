@@ -33,4 +33,4 @@
 
 ## Automation
 
-Use JDK 17, Gradle 8.9, SDK 35. Run `gradle testDebugUnitTest assembleDebug lintDebug`. Review XML under app/build/test-results/testDebugUnitTest, the lint report, merged manifest and packaged permission list. The JVM fake records batches and virtual time. It does not exercise Android touch delivery, UI geometry, OEM task killing or signage of notifications.
+Use JDK 17, Gradle 8.9, SDK 35. Run `gradle testDebugUnitTest assembleDebug lintDebug`. Review XML under app/build/test-results/testDebugUnitTest, the lint report, merged manifest and packaged permission list. The JVM fake records batches and virtual time. It does not exercise Android touch delivery, UI geometry, OEM task killing or notification visibility.

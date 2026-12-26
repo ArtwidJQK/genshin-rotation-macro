@@ -6,20 +6,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MarkerTest {
-    @Test fun movePathPreservingIdentityAndTiming() {
+    @Test
+    fun movePathPreservingIdentityAndTiming() {
         val g = newGroup()
         val a = g.actions.single().edit(Kind.JOYSTICK, duration = 300).withId("path")
-        val r = Rotation(name = "Test", steps = listOf(RotationStep(label = "s", groups = listOf(g))), free = listOf(a))
-        val moved = r.without(a.id).place(a,g.id)
+        val r =
+            Rotation(
+                name = "Test",
+                steps = listOf(RotationStep(label = "s", groups = listOf(g))),
+                free = listOf(a),
+            )
+        val moved = r.without(a.id).place(a, g.id)
         assertEquals(r.markers().last().key, moved.markers().last().key)
-        assertEquals(a,moved.markers().last().action)
-        val result = RotationJsonCodec.decodeRotations(RotationJsonCodec.encodeSingle(r)) as DecodeResult.Success
-        assertEquals(r,result.value.single())
+        assertEquals(a, moved.markers().last().action)
+        val result =
+            RotationJsonCodec.decodeRotations(RotationJsonCodec.encodeSingle(r))
+                as DecodeResult.Success
+        assertEquals(r, result.value.single())
     }
 
-    @Test fun rightAndBottomStayInsideScreen() {
-        val v = ViewportInfo(120,240,ScreenOrientation.PORTRAIT,insetBottomPx = 20)
-        assertNull(v.normalize(120f,220f))
-        assertEquals(219f,v.denormalize(NormalizedPoint(1f,1f))!!.y)
+    @Test
+    fun rightAndBottomStayInsideScreen() {
+        val v = ViewportInfo(120, 240, ScreenOrientation.PORTRAIT, insetBottomPx = 20)
+        assertNull(v.normalize(120f, 220f))
+        assertEquals(219f, v.denormalize(NormalizedPoint(1f, 1f))!!.y)
     }
 }

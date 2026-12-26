@@ -196,3 +196,8 @@
 - V0.4-D Compile coordinated strokes and run cancellable operation cursors across loops. Device acceptance pending.
 - V0.4-E Refocus workspace, introduce adaptive glass tokens and compact execution controls. Device acceptance pending.
 - V0.4-F Persist appearance, extend controlled targets, cover lifecycle gates and document acceptance. Device acceptance pending.
+
+## v0.4 review · debug only
+
+- Re-ran local JVM, assembleDebug and lintDebug after fixing import and lint errors. 41 passing JVM tests, no lint errors. Added a packaged permission and signature audit in tools/check-debug.sh.
+- Guard against stale draft commits. Pin calibration exits above the scrollable controls, lazily render the marker list, move actions between groups, surface an emergency stop on the dashboard and release service references. Formatted changed Kotlin components with ktfmt 0.54.
