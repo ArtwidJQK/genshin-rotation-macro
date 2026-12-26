@@ -343,8 +343,8 @@ private fun StepEditDialog(
     val seed = remember(initial) { requireNotNull(initial.asSimple()) }
     var label by remember { mutableStateOf(initial.label) }
     var actionType by remember { mutableStateOf(seed.actionType) }
-    var xText by remember { mutableStateOf(fmt(seed.point.x)) }
-    var yText by remember { mutableStateOf(fmt(seed.point.y)) }
+    var xText by remember { mutableStateOf(seed.point.x.toString()) }
+    var yText by remember { mutableStateOf(seed.point.y.toString()) }
     var holdText by remember { mutableStateOf(seed.holdDurationMs.toString()) }
     var delayText by remember { mutableStateOf(seed.delayAfterMs.toString()) }
     var validationError by remember { mutableStateOf<String?>(null) }
@@ -418,8 +418,8 @@ private fun StepEditDialog(
                         color = AppPalette.Accent,
                         fontSize = 11.sp,
                         modifier = Modifier.clickable {
-                            xText = fmt(pickedPoint.x)
-                            yText = fmt(pickedPoint.y)
+                            xText = pickedPoint.x.toString()
+                            yText = pickedPoint.y.toString()
                         }
                     )
                 }
@@ -467,7 +467,7 @@ private fun StepEditDialog(
                     simple = SimpleAction(
                         actionType = actionType,
                         point = NormalizedPoint(x, y),
-                        holdDurationMs = if (actionType == ActionType.HOLD) hold else GestureCommand.MIN_HOLD_DURATION_MS,
+                        holdDurationMs = if (actionType == ActionType.HOLD) hold else holdText.toLongOrNull() ?: seed.holdDurationMs,
                         delayAfterMs = delay
                     )
                 )

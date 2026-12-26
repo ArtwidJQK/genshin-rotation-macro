@@ -86,12 +86,13 @@ class LocalRotationRepository(
                 }
                 is DecodeResult.Failure -> {
                     pendingBackupName = "rotations.corrupt.${System.currentTimeMillis()}.json"
-                    ensureBackupLocked()
+                    val backedUp = ensureBackupLocked()
                     _rotations.value = emptyList()
                     _activeRotationId.value = null
                     onActiveRotationChanged(null)
                     _lastWarning.value =
-                        "Dữ liệu lưu bị hỏng (${decoded.message}). Đã tạo bản sao lưu để tránh mất tệp."
+                        if (backedUp) "Dữ liệu lưu bị hỏng (${decoded.message}). Đã tạo bản sao lưu để tránh mất tệp."
+                        else "Dữ liệu lưu bị hỏng (${decoded.message}). Chưa sao lưu được; tệp gốc được giữ nguyên."
                 }
             }
         }

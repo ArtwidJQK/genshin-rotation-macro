@@ -113,4 +113,4 @@ Implementation is planned in reviewable phases V0.4-A through V0.4-F. Product sc
 
 ### Schema v2 (V0.4-A)
 
-`Rotation(loop) -> RotationStep -> ActionGroup(mode) -> RotationAction`. `delayAfterMs` is per action and must be 0 in parallel groups. Limits: 20 groups per step, 20 actions per group, 10 per parallel group. v1 IDs migrate as `<stepId>-g` / `<stepId>-a`. The runner only executes single TAP/HOLD steps without looping until V0.4-D.
+`Rotation(loop) -> RotationStep -> ActionGroup(mode) -> RotationAction`. `delayAfterMs` is per action and must be 0 in parallel groups. Limits: 20 groups per step, 20 actions per group, 10 per parallel group. v1 IDs migrate as `<stepId>-g` / `<stepId>-a`. A migrated TAP preserves its dormant `holdDurationMs` for lossless round-trip and future editing; it has no effect on TAP execution. The runner only executes single TAP/HOLD steps without looping until V0.4-D.

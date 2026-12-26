@@ -59,7 +59,9 @@ sealed interface RotationAction {
     data class Tap(
         override val id: String = UUID.randomUUID().toString(),
         val point: NormalizedPoint,
-        override val delayAfterMs: Long = 0L
+        override val delayAfterMs: Long = 0L,
+        // Preserve dormant HOLD timing from v1 for lossless migration and later editing.
+        val holdDurationMs: Long = GestureCommand.MIN_HOLD_DURATION_MS
     ) : RotationAction {
         override val points get() = listOf(point)
     }
@@ -200,7 +202,7 @@ data class RotationStep(
         if (group.mode != ExecutionMode.SEQUENTIAL) return null
         return when (val a = group.actions.singleOrNull()) {
             is RotationAction.Tap ->
-                SimpleAction(ActionType.TAP, a.point, GestureCommand.MIN_HOLD_DURATION_MS, a.delayAfterMs)
+                SimpleAction(ActionType.TAP, a.point, a.holdDurationMs, a.delayAfterMs)
             is RotationAction.Hold ->
                 SimpleAction(ActionType.HOLD, a.point, a.durationMs, a.delayAfterMs)
             else -> null
@@ -263,7 +265,7 @@ data class RotationStep(
 
         private fun simpleToAction(actionId: String, s: SimpleAction): RotationAction =
             when (s.actionType) {
-                ActionType.TAP -> RotationAction.Tap(actionId, s.point, s.delayAfterMs)
+                ActionType.TAP -> RotationAction.Tap(actionId, s.point, s.delayAfterMs, s.holdDurationMs)
                 ActionType.HOLD -> RotationAction.Hold(actionId, s.point, s.holdDurationMs, s.delayAfterMs)
             }
     }

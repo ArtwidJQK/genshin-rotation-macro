@@ -80,6 +80,8 @@ class SchemaV2Test {
         assertEquals(ActionType.TAP, tap.actionType)
         assertEquals(p, tap.point)
         assertEquals(250L, tap.delayAfterMs)
+        assertEquals(80L, tap.holdDurationMs)
+        assertEquals(result.value, ok(RotationJsonCodec.encodeRotations(result.value)))
         assertEquals(600L, rotation.steps[1].asSimple()!!.holdDurationMs)
         assertEquals(result.value, ok(v1))
         assertTrue(rotation.validateForExecution().isEmpty())
@@ -129,7 +131,9 @@ class SchemaV2Test {
             good.replace("\"loop\"", "\"lop\""),
             good.replace("\"delayAfterMs\": 20", "\"delayAfterMs\": \"abc\""),
             good.replace("\"durationMs\": 400", "\"durationMs\": 400.5"),
-            good.replace("\"schemaVersion\": 2", "\"schemaVersion\": 3")
+            good.replace("\"schemaVersion\": 2", "\"schemaVersion\": 3"),
+            good.replace("\"schemaVersion\": 2", "\"schemaVersion\": 2.5"),
+            good.replace("\"schemaVersion\": 2", "\"schemaVersion\": \"2\"")
         ).forEachIndexed { i, json ->
             assertTrue("case $i changed", json != good)
             assertTrue("case $i", decode(json) is DecodeResult.Failure)

@@ -57,12 +57,12 @@ object RotationJsonCodec {
         }
 
         val schemaVersion = try {
-            root.getInt("schemaVersion")
+            root.whole("schemaVersion")
         } catch (_: Exception) {
             return DecodeResult.Failure("Trường schemaVersion không hợp lệ.")
         }
 
-        if (schemaVersion <= 0 || schemaVersion > CURRENT_SCHEMA_VERSION) {
+        if (schemaVersion <= 0 || schemaVersion > CURRENT_SCHEMA_VERSION.toLong()) {
             return DecodeResult.Failure(
                 "Phiên bản dữ liệu (v$schemaVersion) không được hỗ trợ (hỗ trợ đến v$CURRENT_SCHEMA_VERSION)."
             )
@@ -76,7 +76,7 @@ object RotationJsonCodec {
         for (i in 0 until array.length()) {
             val obj = array.optJSONObject(i)
                 ?: return DecodeResult.Failure("Mục rotation #${i + 1} không phải đối tượng JSON hợp lệ.")
-            val rotation = when (val itemResult = decodeRotationObject(obj, i, schemaVersion)) {
+            val rotation = when (val itemResult = decodeRotationObject(obj, i, schemaVersion.toInt())) {
                 is DecodeResult.Success -> itemResult.value
                 is DecodeResult.Failure -> return itemResult
             }
@@ -90,7 +90,7 @@ object RotationJsonCodec {
             decoded.add(rotation)
         }
 
-        val migrated = if (schemaVersion < CURRENT_SCHEMA_VERSION) schemaVersion else null
+        val migrated = if (schemaVersion < CURRENT_SCHEMA_VERSION.toLong()) schemaVersion.toInt() else null
         return DecodeResult.Success(decoded, migratedFromVersion = migrated)
     }
 
@@ -149,6 +149,7 @@ object RotationJsonCodec {
         val o = JSONObject().put("id", action.id)
         when (action) {
             is RotationAction.Tap -> encodePoint(action.point, o.put("type", "TAP"))
+                .put("holdDurationMs", action.holdDurationMs)
             is RotationAction.Hold ->
                 encodePoint(action.point, o.put("type", "HOLD")).put("durationMs", action.durationMs)
             is RotationAction.Swipe ->
@@ -176,9 +177,14 @@ object RotationJsonCodec {
         (opt(key) as? Number)?.toDouble() ?: throw SchemaException("trường '$key' phải là số")
 
     private fun JSONObject.whole(key: String): Long {
-        val value = number(key)
-        if (value % 1.0 != 0.0) throw SchemaException("trường '$key' phải là số nguyên")
-        return value.toLong()
+        val value = opt(key) as? Number ?: throw SchemaException("trường '$key' phải là số")
+        return try {
+            java.math.BigDecimal(value.toString()).longValueExact()
+        } catch (_: ArithmeticException) {
+            throw SchemaException("trường '$key' phải là số nguyên trong giới hạn")
+        } catch (_: NumberFormatException) {
+            throw SchemaException("trường '$key' không hợp lệ")
+        }
     }
 
     private fun JSONObject.obj(key: String): JSONObject =
@@ -206,7 +212,8 @@ object RotationJsonCodec {
         if (type == "DELAY") return RotationAction.Delay(id, o.whole("durationMs"))
         val after = o.whole("delayAfterMs")
         return when (type) {
-            "TAP" -> RotationAction.Tap(id, point(o), after)
+            "TAP" -> RotationAction.Tap(id, point(o), after,
+                if (o.has("holdDurationMs")) o.whole("holdDurationMs") else GestureCommand.MIN_HOLD_DURATION_MS)
             "HOLD" -> RotationAction.Hold(id, point(o), o.whole("durationMs"), after)
             "SWIPE" -> RotationAction.Swipe(id, o.items("path") { point(it) }, o.whole("durationMs"), after)
             "DRAG" -> RotationAction.Drag(id, o.items("path") { point(it) }, o.whole("durationMs"), after)

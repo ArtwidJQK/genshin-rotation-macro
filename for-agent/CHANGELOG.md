@@ -1,3 +1,9 @@
+## 2026-12-27 — V0.4-A review
+- Preserve v1 TAP hold timing as optional v2 TAP metadata; it does not change TAP execution.
+- Keep full Float coordinate precision in editor fields; reject fractional/string schema version and out-of-range integer fields.
+- Report backup failure accurately. Extend migration/round-trip/schema rejection tests and reconcile stale status.
+- Standalone Kotlin/JUnit verification: all 26 JVM tests passed, including 10 ExecutionCoordinator tests. Android build, CI, and physical device acceptance pending.
+
 ## 2026-12-27 — V0.4-A: schema v2, v1 migration, safer storage
 
 - v2 model: steps hold ordered action groups (SEQUENTIAL/PARALLEL); actions TAP, HOLD, SWIPE, DRAG, JOYSTICK, DELAY; stable IDs; rotation loop settings.

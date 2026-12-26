@@ -1,11 +1,11 @@
 ## Active redesign — v0.4 Elegant Rotation Builder
 
 **User-approved direction:** See [PRODUCT_UX_SPEC_v0.4.md](../docs/PRODUCT_UX_SPEC_v0.4.md).  
-**Status:** Product decisions captured; implementation NOT STARTED / NOT VERIFIED.  
+**Status:** V0.4-A source implemented; Android build and device acceptance pending.
 **Working branch:** redesign/v0.4-elegant-builder  
 **Base:** main at 56fbfb164bcfe402069ceb4ae72a19ab7a34b7c1
 
-The user reports that the current app is functionally usable but does not match the intended UX. The current calibration screen is a simulated aspect-ratio pad; the user requires real-screen overlay calibration. The current RotationStep model is single-action-per-step and cannot represent multiple actions or parallel groups.
+The user reports that the current app is functionally usable but does not match the intended UX. The current calibration screen is a simulated aspect-ratio pad; the user requires real-screen overlay calibration. The prior v1 RotationStep model was single-action-per-step; v2 now represents multiple actions and parallel groups.
 
 Approved scope:
 - Hybrid rotation/step/action builder with exact editing, stable IDs, reorder, duplicate, delete, Undo/Redo and safe drafts.
@@ -28,7 +28,7 @@ Next implementation order: V0.4-A data model/schema migration and unit tests; V0
 
 # Current Project Status
 
-**Last updated:** 2026-12-27  
+**Last updated:** 2026-12-27
 **Repository:** https://github.com/ArtwidJQK/genshin-rotation-macro  
 **App version:** `0.2.0` (`versionCode = 2`)  
 **Current phase:** P0 & P1 COMPLETE (USER CONFIRMED); P2–P7 SOURCE IMPLEMENTED / UNIT TESTED / BUILD VERIFIED — **awaiting vivo X200s device testing**
@@ -36,7 +36,7 @@ Next implementation order: V0.4-A data model/schema migration and unit tests; V0
 ## V0.4-A (branch `redesign/v0.4-elegant-builder`)
 
 - IMPLEMENTED: schema v2, v1 migration, loop/group validation, safer storage.
-- TESTS: 16/16 JVM (SchemaV2 8, RotationStorage 5, CalibrationModels 3). ExecutionCoordinatorTest NOT RUN.
+- Claude reported 16/16 standalone JVM tests before review changes. Dot review preserves dormant TAP hold timing, prevents coordinate rounding in the editor, rejects non-integer/coerced schema versions, and corrects backup warnings; tests added/extended. Dot compiled the pure Kotlin domain/storage sources and ran all 26 JVM tests (SchemaV2 8, RotationStorage 5, CalibrationModels 3, ExecutionCoordinator 10): PASS. Android build and device verification pending.
 - BUILD / CI / DEVICE: NOT RUN.
 - Next: run the Android Build workflow on this branch, then V0.4-B.
 - Before installing a new debug APK, export rotations: CI debug signing may differ, forcing an uninstall.
