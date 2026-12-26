@@ -4,7 +4,7 @@ run-name: Android Build — ${{ github.event_name == 'workflow_dispatch' && 'Dev
 
 on:
   push:
-    branches: [main]
+    branches: [main, redesign/v0.4-elegant-builder]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -54,9 +54,9 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.build_target == 'release_unsigned'
         run: gradle assembleRelease
 
-      # Pushes validate tests and compilation; only a manual dispatch publishes a test APK.
+      # Main pushes validate only. Redesign pushes also package a debug test APK.
       - name: Upload debug APK for device testing
-        if: github.event_name == 'workflow_dispatch' && (inputs.build_target == '' || inputs.build_target == 'debug')
+        if: (github.event_name == 'workflow_dispatch' && (inputs.build_target == '' || inputs.build_target == 'debug')) || (github.event_name == 'push' && github.ref == 'refs/heads/redesign/v0.4-elegant-builder')
         uses: actions/upload-artifact@v4
         with:
           name: genshin-rotation-macro-test-batch-run-${{ github.run_number }}

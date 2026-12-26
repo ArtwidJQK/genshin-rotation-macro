@@ -37,8 +37,8 @@ Next implementation order: V0.4-A data model/schema migration and unit tests; V0
 
 - IMPLEMENTED: schema v2, v1 migration, loop/group validation, safer storage.
 - Claude reported 16/16 standalone JVM tests before review changes. Dot review preserves dormant TAP hold timing, prevents coordinate rounding in the editor, rejects non-integer/coerced schema versions, and corrects backup warnings; tests added/extended. Dot compiled the pure Kotlin domain/storage sources and ran all 26 JVM tests (SchemaV2 8, RotationStorage 5, CalibrationModels 3, ExecutionCoordinator 10): PASS. Android build and device verification pending.
-- BUILD / CI / DEVICE: NOT RUN.
-- Next: run the Android Build workflow on this branch, then V0.4-B.
+- Local Gradle build attempted, but cloud network prevented resolution of Android Gradle Plugin 8.7.3 before compile; CI/device pending.
+- Next: run Android Build on this branch, then V0.4-B. The redesign-only push trigger packages the debug test APK automatically; main behavior is unchanged.
 - Before installing a new debug APK, export rotations: CI debug signing may differ, forcing an uninstall.
 
 ## Milestone status summary

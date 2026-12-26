@@ -1,3 +1,6 @@
+## 2026-12-27 — Redesign branch CI
+- Run Android Build on redesign source/workflow pushes and upload a debug test APK on that branch, without changing main push behavior. Local Gradle plugin dependency resolution was blocked by cloud network; CI remains the build gate.
+
 ## 2026-12-27 — V0.4-A review
 - Preserve v1 TAP hold timing as optional v2 TAP metadata; it does not change TAP execution.
 - Keep full Float coordinate precision in editor fields; reject fractional/string schema version and out-of-range integer fields.
