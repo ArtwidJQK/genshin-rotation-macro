@@ -278,10 +278,12 @@ data class Rotation(
     val orientation: ScreenOrientation = ScreenOrientation.LANDSCAPE,
     val steps: List<RotationStep> = emptyList(),
     val updatedAtEpochMs: Long = System.currentTimeMillis(),
-    val loop: LoopSettings = LoopSettings()
+    val loop: LoopSettings = LoopSettings(),
+    val free: List<RotationAction> = emptyList()
 ) {
     fun withFreshIds(): Rotation =
-        copy(id = UUID.randomUUID().toString(), steps = steps.map { it.withFreshIds() })
+        copy(id = UUID.randomUUID().toString(), steps = steps.map { it.withFreshIds() },
+            free = free.map { it.withId(freshId()) })
 
     fun validateForSave(): List<String> = buildList {
         if (id.isBlank()) add("Mã chuỗi thao tác không được để trống.")
@@ -295,6 +297,10 @@ data class Rotation(
         val seenIds = mutableSetOf<String>()
         val seenGroupIds = mutableSetOf<String>()
         val seenActionIds = mutableSetOf<String>()
+        free.forEach {
+            if (it.points.isEmpty() || !seenActionIds.add(it.id)) add("Điểm tự do không hợp lệ.")
+            addAll(it.validate())
+        }
         steps.forEachIndexed { index, step ->
             if (!seenIds.add(step.id)) {
                 add("Bước #${index + 1} bị trùng mã định danh.")

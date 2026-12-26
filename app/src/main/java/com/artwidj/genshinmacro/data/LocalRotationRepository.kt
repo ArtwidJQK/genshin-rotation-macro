@@ -141,10 +141,8 @@ class LocalRotationRepository(
             } else {
                 copyNameBase
             }
-            val copy = source.copy(
-                id = UUID.randomUUID().toString(),
+            val copy = source.withFreshIds().copy(
                 name = copyName,
-                steps = source.steps.map { it.withFreshIds() },
                 updatedAtEpochMs = System.currentTimeMillis()
             )
             val updated = listOf(copy) + _rotations.value

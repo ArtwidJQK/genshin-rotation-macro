@@ -1,0 +1,42 @@
+package com.artwidj.genshinmacro.domain.model
+
+// A path is an indivisible touch. Vertices are edited in place or appended/removed at the tail.
+data class Marker(val action: RotationAction, val vertex: Int, val step: RotationStep?, val group: ActionGroup?) {
+    val point get() = action.points[vertex]
+    val key get() = action.id to vertex
+}
+
+fun Rotation.markers() = buildList {
+    fun append(a: RotationAction, s: RotationStep? = null, g: ActionGroup? = null) {
+        a.points.indices.forEach { add(Marker(a, it, s, g)) }
+    }
+    steps.forEach { s -> s.groups.forEach { g -> g.actions.forEach { append(it, s, g) } } }
+    free.forEach { append(it) }
+}
+
+fun Rotation.without(id: String) = copy(
+    free = free.filterNot { it.id == id },
+    steps = steps.mapNotNull { s ->
+        s.copy(groups = s.groups.mapNotNull { g ->
+            g.copy(actions = g.actions.filterNot { it.id == id }).takeIf { it.actions.isNotEmpty() }
+        }).takeIf { it.groups.isNotEmpty() }
+    }
+)
+
+fun Rotation.place(a: RotationAction, groupId: String?): Rotation {
+    if (groupId == null) return copy(free = free + a)
+    require(steps.any { s -> s.groups.any { it.id == groupId } })
+    return copy(steps = steps.map { s ->
+        s.copy(groups = s.groups.map { if (it.id == groupId) it.copy(actions = it.actions + a) else it })
+    })
+}
+
+fun Rotation.modify(marker: Marker, change: (List<RotationAction>, Int) -> List<RotationAction>): Rotation {
+    fun alter(list: List<RotationAction>) = change(list, list.indexOfFirst { it.id == marker.action.id })
+    if (marker.group == null) return copy(free = alter(free))
+    return copy(steps = steps.map { s ->
+        if (s.id != marker.step?.id) s else s.copy(groups = s.groups.map { g ->
+            if (g.id != marker.group.id) g else g.copy(actions = alter(g.actions))
+        })
+    })
+}

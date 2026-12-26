@@ -39,8 +39,8 @@ data class ViewportInfo(
         if (!isValid() || !rawX.isFinite() || !rawY.isFinite()) return null
         val relX = rawX - insetLeftPx
         val relY = rawY - insetTopPx
-        if (relX < 0f || relX > usableWidthPx.toFloat()) return null
-        if (relY < 0f || relY > usableHeightPx.toFloat()) return null
+        if (relX < 0f || relX >= usableWidthPx.toFloat()) return null
+        if (relY < 0f || relY >= usableHeightPx.toFloat()) return null
         return NormalizedPoint(
             x = (relX / usableWidthPx.toFloat()).coerceIn(0f, 1f),
             y = (relY / usableHeightPx.toFloat()).coerceIn(0f, 1f)
@@ -55,7 +55,7 @@ data class ViewportInfo(
         if (!isValid() || !point.isInBounds()) return null
         val x = insetLeftPx + point.x * usableWidthPx.toFloat()
         val y = insetTopPx + point.y * usableHeightPx.toFloat()
-        return ScreenPoint(x = x, y = y)
+        return ScreenPoint(x.coerceAtMost(widthPx - insetRightPx - 1f), y.coerceAtMost(heightPx - insetBottomPx - 1f))
     }
 }
 

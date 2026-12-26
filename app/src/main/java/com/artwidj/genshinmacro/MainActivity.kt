@@ -55,14 +55,13 @@ class MainActivity : ComponentActivity() {
             val activeRotationId by AppContainer.rotationRepository.activeRotationId.collectAsState()
             val storageWarning by AppContainer.rotationRepository.lastWarning.collectAsState()
             val executionState by AppContainer.executionCoordinator.state.collectAsState()
-            val profiles by AppContainer.calibrationRepository.profiles.collectAsState()
             val includeSystemInsets by AppContainer.includeSystemInsets.collectAsState()
 
             var route by remember { mutableStateOf<AppRoute>(AppRoute.Dashboard) }
             var editingTarget by remember { mutableStateOf<Rotation?>(null) }
-            var pickedPoint by remember { mutableStateOf<NormalizedPoint?>(null) }
 
             val activeRotation = rotations.firstOrNull { it.id == activeRotationId }
+            val configuration = androidx.compose.ui.platform.LocalConfiguration.current
             val currentViewport = ViewportHelper.currentViewport(
                 this,
                 includeSystemInsets = includeSystemInsets
@@ -112,12 +111,10 @@ class MainActivity : ComponentActivity() {
                             onClearWarning = { AppContainer.rotationRepository.clearWarning() },
                             onCreateNew = {
                                 editingTarget = null
-                                pickedPoint = null
                                 route = AppRoute.RotationEditor(null)
                             },
                             onEdit = { target ->
                                 editingTarget = target
-                                pickedPoint = null
                                 route = AppRoute.RotationEditor(target)
                             },
                             onDuplicate = { AppContainer.rotationRepository.duplicate(it) },
@@ -138,26 +135,22 @@ class MainActivity : ComponentActivity() {
                             }) { route = AppRoute.RotationList }
                         }
 
-                        is AppRoute.Calibration -> CalibrationScreen(
-                            currentViewport = currentViewport,
-                            includeSystemInsets = includeSystemInsets,
-                            onIncludeInsetsChange = { AppContainer.setIncludeSystemInsets(it) },
-                            profiles = profiles,
-                            activeRotation = activeRotation,
-                            onSaveProfile = { AppContainer.calibrationRepository.saveProfile(it) },
-                            onClearProfile = { AppContainer.calibrationRepository.clearProfile(it) },
-                            onPickPointForEditor = { pt ->
-                                pickedPoint = pt
-                                route = AppRoute.RotationEditor(editingTarget)
-                            },
-                            onBack = {
-                                route = if (current.returnToEditor) {
-                                    AppRoute.RotationEditor(editingTarget)
-                                } else {
-                                    AppRoute.Dashboard
-                                }
+                        is AppRoute.Calibration -> {
+                            val draft = remember {
+                                if (current.returnToEditor) requireNotNull(Draft.active)
+                                else Draft(this, activeRotation).also { Draft.active = it }
                             }
-                        )
+                            CalibrationScreen(currentViewport, draft, {
+                                if (!Settings.canDrawOverlays(this)) openOverlaySettings()
+                                else runCatching {
+                                    startForegroundService(Intent(this, OverlayService::class.java)
+                                        .setAction(OverlayService.CALIBRATE))
+                                }.onFailure { android.widget.Toast.makeText(this, "Không thể mở lớp phủ", 1).show() }
+                            }) {
+                                route = if (current.returnToEditor && !draft.closed) AppRoute.RotationEditor(editingTarget)
+                                    else AppRoute.RotationList
+                            }
+                        }
 
                         is AppRoute.HardeningInfo -> HardeningInfoScreen(
                             onBack = { route = AppRoute.Dashboard }

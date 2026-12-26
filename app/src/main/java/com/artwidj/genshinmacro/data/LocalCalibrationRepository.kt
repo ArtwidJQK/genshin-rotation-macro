@@ -107,11 +107,8 @@ class LocalCalibrationRepository(
                 fos.flush()
                 fos.fd.sync()
             }
-            if (dataFile.exists()) dataFile.delete()
-            if (!tempFile.renameTo(dataFile)) {
-                dataFile.writeBytes(bytes)
-                tempFile.delete()
-            }
+            java.nio.file.Files.move(tempFile.toPath(), dataFile.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             true
         } catch (_: Exception) {
             if (tempFile.exists()) tempFile.delete()

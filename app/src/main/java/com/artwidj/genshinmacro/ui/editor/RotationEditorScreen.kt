@@ -227,7 +227,7 @@ fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) 
 }
 
 @Composable
-fun ActionFields(a: RotationAction, parallel: Boolean, change: (RotationAction) -> Unit) {
+fun ActionFields(a: RotationAction, parallel: Boolean, markerOnly: Boolean = false, change: (RotationAction) -> Unit) {
     fun apply(next: RotationAction): Boolean {
         if (next.validate().isNotEmpty()) return false
         change(next)
@@ -236,7 +236,7 @@ fun ActionFields(a: RotationAction, parallel: Boolean, change: (RotationAction) 
     Text("Tác vụ  ·  ${a.kind}", style = MaterialTheme.typography.titleLarge)
     Tools {
         Kind.entries.forEach { k ->
-            Tool(k.name, !(parallel && k == Kind.DELAY), k == a.kind) {
+            Tool(k.name, !((parallel || markerOnly) && k == Kind.DELAY), k == a.kind) {
                 val next = a.edit(k)
                 if (!apply(next)) apply(a.edit(k, duration = 500))
             }

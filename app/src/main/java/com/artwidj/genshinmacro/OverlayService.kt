@@ -1,6 +1,8 @@
 package com.artwidj.genshinmacro
 
 import android.app.Notification
+import com.artwidj.genshinmacro.ui.calibration.LayerOwner
+import com.artwidj.genshinmacro.data.Draft
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -92,6 +94,13 @@ class OverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            CALIBRATE -> {
+                promoteToForeground()
+                val draft = Draft.active
+                if (draft == null || draft.closed || !Settings.canDrawOverlays(this)) stopSelf()
+                else if (!latestSnapshot.phase.isActive) arm(draft)
+                return START_NOT_STICKY
+            }
             ACTION_STOP -> {
                 serviceScope.launch {
                     AppContainer.executionCoordinator.stop("Đã dừng từ thông báo.")
@@ -100,6 +109,7 @@ class OverlayService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_EMERGENCY_STOP_EXECUTION -> {
+                if (owner != null || !isRunning) stopSelf()
                 serviceScope.launch {
                     AppContainer.executionCoordinator.stop("Đã dừng khẩn cấp từ thông báo.")
                 }
@@ -126,8 +136,54 @@ class OverlayService : Service() {
         return START_NOT_STICKY
     }
 
+    private var owner: LayerOwner? = null
+
+    private fun arm(draft: Draft) {
+        removeOverlay()
+        val params = WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
+        val prompt = android.widget.Button(this).apply {
+            text = "Đặt điểm · giữ để thoát"
+            setOnLongClickListener { stopSelf(); true }
+            setOnClickListener {
+                if (draft.closed || draft !== Draft.active || latestSnapshot.phase.isActive) {
+                    stopSelf()
+                    return@setOnClickListener
+                }
+                val v = ViewportHelper.currentViewport(this@OverlayService, AppContainer.includeSystemInsets.value)
+                if (!v.isValid() || v.orientation != draft.value.orientation) {
+                    android.widget.Toast.makeText(context, "Cần màn hình " + draft.value.orientation.displayName, 1).show()
+                    return@setOnClickListener
+                }
+                removeOverlay()
+                params.width = -1
+                params.height = -1
+                params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                if (Build.VERSION.SDK_INT >= 30) {
+                    params.setFitInsetsTypes(0)
+                    params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
+                val layer = LayerOwner().also { owner = it }
+                attachLayer(layer.view(this@OverlayService, draft) { stopSelf() }, params)
+            }
+        }
+        attachLayer(prompt, params)
+    }
+
+    private fun attachLayer(view: View, params: WindowManager.LayoutParams) {
+        runCatching { windowManager.addView(view, params) }.onSuccess {
+            overlayView = view
+            isRunning = true
+        }.onFailure {
+            android.widget.Toast.makeText(this, "Không thể mở lớp phủ", 1).show()
+            stopSelf()
+        }
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (owner != null) { stopSelf(); return }
         // Re-clamp overlay position so it never stays off-screen after rotation.
         overlayView?.post {
             updatePosition(currentX, currentY)
@@ -627,6 +683,8 @@ class OverlayService : Service() {
             }
         }
         overlayView = null
+        owner?.destroy()
+        owner = null
     }
 
     private fun createNotificationChannel() {
@@ -666,6 +724,7 @@ class OverlayService : Service() {
         var isRunning: Boolean = false
             private set
 
+        const val CALIBRATE = "calibrate"
         const val ACTION_COLLAPSE = "com.artwidj.genshinmacro.action.COLLAPSE"
         const val ACTION_STOP = "com.artwidj.genshinmacro.action.STOP"
         const val ACTION_EMERGENCY_STOP_EXECUTION =

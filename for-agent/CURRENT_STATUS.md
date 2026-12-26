@@ -95,3 +95,4 @@ Historical P1 evidence:
 User downloads artifact **`genshin-rotation-macro-test-batch-run-46`** (Build #46), installs `v0.2.0` on vivo X200s, and runs the consolidated **P2–P6** device test checklist in [docs/TEST_PLAN.md](../docs/TEST_PLAN.md) (starting with the controlled in-app P2 Gesture Test screen — **not** Genshin Impact).
 - V0.4-A Reject coercive migration and trailing input, sync backups and test interrupted writes. Device acceptance pending.
 - V0.4-B Add hierarchical builder, timing view and recoverable draft history. Device acceptance pending.
+- V0.4-C Replace simulated picker with explicit foreground marker and path calibration. Device acceptance pending.

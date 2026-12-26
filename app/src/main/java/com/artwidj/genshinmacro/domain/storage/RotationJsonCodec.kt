@@ -129,6 +129,7 @@ object RotationJsonCodec {
             put("count", rotation.loop.count)
             put("intervalMs", rotation.loop.intervalMs)
         })
+        put("free", JSONArray().apply { rotation.free.forEach { put(encodeAction(it)) } })
         put("steps", JSONArray().apply { rotation.steps.forEach { put(encodeStep(it)) } })
     }
 
@@ -286,6 +287,7 @@ object RotationJsonCodec {
                 orientation = orientation,
                 steps = steps,
                 updatedAtEpochMs = updatedAt,
+                free = if (schemaVersion == 2 && obj.has("free")) obj.items("free", ::decodeAction) else emptyList(),
                 loop = loop
             )
         )
