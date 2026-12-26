@@ -47,7 +47,10 @@ object RotationJsonCodec {
         }
 
         val root = try {
-            JSONObject(rawJson)
+            val input = org.json.JSONTokener(rawJson)
+            JSONObject(input).also { require(input.nextClean() == 0.toChar()) }
+        } catch (_: StackOverflowError) {
+            return DecodeResult.Failure("JSON quá sâu.")
         } catch (e: Exception) {
             return DecodeResult.Failure("JSON không hợp lệ: ${e.message ?: "lỗi cú pháp"}")
         }
@@ -76,7 +79,11 @@ object RotationJsonCodec {
         for (i in 0 until array.length()) {
             val obj = array.optJSONObject(i)
                 ?: return DecodeResult.Failure("Mục rotation #${i + 1} không phải đối tượng JSON hợp lệ.")
-            val rotation = when (val itemResult = decodeRotationObject(obj, i, schemaVersion.toInt())) {
+            val rotation = when (val itemResult = try {
+                decodeRotationObject(obj, i, schemaVersion.toInt())
+            } catch (e: SchemaException) {
+                return DecodeResult.Failure("Rotation #${i + 1}: ${e.message}")
+            }) {
                 is DecodeResult.Success -> itemResult.value
                 is DecodeResult.Failure -> return itemResult
             }
@@ -174,7 +181,7 @@ object RotationJsonCodec {
         opt(key) as? String ?: throw SchemaException("trường '$key' phải là chuỗi")
 
     private fun JSONObject.number(key: String): Double =
-        (opt(key) as? Number)?.toDouble() ?: throw SchemaException("trường '$key' phải là số")
+        (opt(key) as? Number)?.toDouble()?.takeIf { it in 0.0..1.0 } ?: throw SchemaException("trường '$key' phải là số")
 
     private fun JSONObject.whole(key: String): Long {
         val value = opt(key) as? Number ?: throw SchemaException("trường '$key' phải là số")
@@ -247,13 +254,13 @@ object RotationJsonCodec {
         index: Int,
         schemaVersion: Int
     ): DecodeResult<Rotation> {
-        val id = obj.optString("id", "").trim()
-        val name = obj.optString("name", "").trim()
-        val description = obj.optString("description", "")
-        val orientationRaw = obj.optString("orientation", ScreenOrientation.LANDSCAPE.name)
+        val id = obj.text("id")
+        val name = obj.text("name")
+        val description = if (obj.has("description")) obj.text("description") else ""
+        val orientationRaw = if (schemaVersion == 1 && !obj.has("orientation")) ScreenOrientation.LANDSCAPE.name else obj.text("orientation")
         val orientation = ScreenOrientation.entries.firstOrNull { it.name == orientationRaw }
             ?: return DecodeResult.Failure("Rotation #${index + 1}: hướng màn hình '$orientationRaw' không hợp lệ.")
-        val updatedAt = obj.optLong("updatedAtEpochMs", System.currentTimeMillis())
+        val updatedAt = if (obj.has("updatedAtEpochMs")) obj.whole("updatedAtEpochMs") else System.currentTimeMillis()
 
         var loop = LoopSettings()
         val steps: List<RotationStep>
@@ -292,22 +299,22 @@ object RotationJsonCodec {
         for (j in 0 until stepsArray.length()) {
             val s = stepsArray.optJSONObject(j)
                 ?: return DecodeResult.Failure("Rotation #${index + 1}, bước #${j + 1}: không hợp lệ.")
-            val stepId = s.optString("id", "").trim()
-            val label = s.optString("label", "").trim()
-            val actionRaw = s.optString("actionType", "")
+            val stepId = s.text("id")
+            val label = s.text("label")
+            val actionRaw = s.text("actionType")
             val action = ActionType.entries.firstOrNull { it.name == actionRaw }
                 ?: return DecodeResult.Failure(
                     "Rotation #${index + 1}, bước #${j + 1}: loại thao tác '$actionRaw' không hợp lệ."
                 )
 
-            val x = s.optDouble("x", Double.NaN).toFloat()
-            val y = s.optDouble("y", Double.NaN).toFloat()
+            val x = s.number("x").toFloat()
+            val y = s.number("y").toFloat()
             val holdMs = if (s.has("holdDurationMs")) {
-                s.optLong("holdDurationMs", GestureCommand.MIN_HOLD_DURATION_MS)
+                s.whole("holdDurationMs")
             } else {
                 GestureCommand.MIN_HOLD_DURATION_MS
             }
-            val delayMs = s.optLong("delayAfterMs", 0L)
+            val delayMs = if (s.has("delayAfterMs")) s.whole("delayAfterMs") else 0L
 
             steps.add(
                 RotationStep.single(

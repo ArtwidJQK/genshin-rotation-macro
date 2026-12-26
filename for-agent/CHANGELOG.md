@@ -190,3 +190,4 @@
 - Added GitHub Actions debug build workflow.
 - Added technical specification, roadmap and test plan.
 - These commits establish project structure only; they do not establish a successful build or device compatibility.
+- V0.4-A Reject coercive migration and trailing input, sync backups and test interrupted writes. Device acceptance pending.

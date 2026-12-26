@@ -177,4 +177,21 @@ class SchemaV2Test {
             dir.deleteRecursively()
         }
     }
+    @Test fun rejectCoercionAndTrailingData() {
+        listOf(v1 + "{}", v1.replace("0.25", "1.000000001"), v1.replace("250", "2.5"),
+            v1.replace("\"s1\"", "42"), v1.replace("0.75", "\"0.75\"")).forEach {
+            assertTrue(decode(it) is DecodeResult.Failure)
+        }
+    }
+
+    @Test fun interruptedWriteDoesNotReplaceCommittedFile() {
+        val dir = Files.createTempDirectory("interrupted").toFile()
+        try {
+            File(dir, "rotations.json").writeText(v1)
+            File(dir, "rotations.json.tmp").writeText("{")
+            assertEquals(ok(v1), LocalRotationRepository(dir).rotations.value)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

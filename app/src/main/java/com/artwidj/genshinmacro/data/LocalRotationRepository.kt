@@ -70,7 +70,7 @@ class LocalRotationRepository(
                     _rotations.value = decoded.value
                     // Clear stale active ID if deleted externally.
                     val currentActive = _activeRotationId.value
-                    if (currentActive != null && decoded.value.none { it.id == currentActive }) {
+                    if (decoded.value.none { it.id == currentActive }) {
                         _activeRotationId.value = decoded.value.firstOrNull()?.id
                         onActiveRotationChanged(_activeRotationId.value)
                     }
@@ -247,7 +247,10 @@ class LocalRotationRepository(
     private fun ensureBackupLocked(): Boolean {
         val name = pendingBackupName ?: return true
         return try {
-            dataFile.copyTo(File(storageDir, name), overwrite = true)
+            FileOutputStream(File(storageDir, name)).use { backup ->
+                dataFile.inputStream().use { it.copyTo(backup) }
+                backup.fd.sync()
+            }
             pendingBackupName = null
             true
         } catch (_: Exception) {
