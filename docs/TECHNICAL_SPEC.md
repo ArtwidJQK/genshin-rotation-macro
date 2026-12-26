@@ -101,3 +101,13 @@ Zero `INTERNET`, storage, camera, microphone, or location permissions are declar
 2. Gesture delivery completion only confirms Android dispatched the stroke; it does not guarantee a third-party app interprets it as expected.
 3. On OriginOS (vivo X200s), aggressive background restrictions or accessibility service unbinding may require toggling the service off/on in Android Settings or relaxing battery optimization.
 4. `FOREGROUND_SERVICE_SPECIAL_USE` requires separate Google Play policy review if ever distributed via Play Store.
+
+
+## v0.4 product and UX direction
+
+The user-approved product contract is [PRODUCT_UX_SPEC_v0.4.md](PRODUCT_UX_SPEC_v0.4.md). It defines the Hybrid Rotation/Step/Action Builder, real-screen calibration overlay, stable numbered markers, sequential/parallel action groups, joystick path, fixed/infinite loops, compact floating controller, and Elegant Liquid Glass visual/motion system.
+
+The current v1 data model is single-action-per-step and must be migrated losslessly to a versioned v2 schema. The current calibration pad is simulated and must be replaced as the primary picker by an explicit full-screen touch-capture overlay. Calibration must not inspect the target app's content. Parallel actions must be represented as coordinated multi-stroke gesture groups where supported; separate dispatch calls must not be presented as simultaneous.
+
+Implementation is planned in reviewable phases V0.4-A through V0.4-F. Product scope is approved, but implementation and device acceptance are not yet verified. Preserve the minimal gesture-only AccessibilityService boundary and never reintroduce window-level blur-behind.
+
