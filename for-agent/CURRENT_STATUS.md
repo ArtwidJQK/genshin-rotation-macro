@@ -1,7 +1,7 @@
 ## Active redesign — v0.4 Elegant Rotation Builder
 
 **User-approved direction:** See [PRODUCT_UX_SPEC_v0.4.md](../docs/PRODUCT_UX_SPEC_v0.4.md).  
-**Status:** V0.4-A source implemented; Android build and device acceptance pending.
+**Status:** V0.4-A implemented, unit tests and Android build verified; vivo X200s acceptance pending.
 **Working branch:** redesign/v0.4-elegant-builder  
 **Base:** main at 56fbfb164bcfe402069ceb4ae72a19ab7a34b7c1
 
@@ -36,9 +36,9 @@ Next implementation order: V0.4-A data model/schema migration and unit tests; V0
 ## V0.4-A (branch `redesign/v0.4-elegant-builder`)
 
 - IMPLEMENTED: schema v2, v1 migration, loop/group validation, safer storage.
-- Claude reported 16/16 standalone JVM tests before review changes. Dot review preserves dormant TAP hold timing, prevents coordinate rounding in the editor, rejects non-integer/coerced schema versions, and corrects backup warnings; tests added/extended. Dot compiled the pure Kotlin domain/storage sources and ran all 26 JVM tests (SchemaV2 8, RotationStorage 5, CalibrationModels 3, ExecutionCoordinator 10): PASS. Android build and device verification pending.
-- Local Gradle build attempted, but cloud network prevented resolution of Android Gradle Plugin 8.7.3 before compile; CI/device pending.
-- Next: run Android Build on this branch, then V0.4-B. The redesign-only push trigger packages the debug test APK automatically; main behavior is unchanged.
+- Claude reported 16/16 standalone JVM tests before review changes. Dot review preserves dormant TAP hold timing, prevents coordinate rounding in the editor, rejects non-integer/coerced schema versions, and corrects backup warnings; tests added/extended. Dot compiled the pure Kotlin domain/storage sources and ran all 26 JVM tests (SchemaV2 8, RotationStorage 5, CalibrationModels 3, ExecutionCoordinator 10): PASS. GitHub Actions independently verified all 26 tests.
+- **CI #47: SUCCESS** — `testDebugUnitTest assembleDebug`, all 26 tests PASS; build commit `d1aa536d83c426304a7708e0ba731eabbfd645d9`. [Workflow run](https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/51993413810). [Debug APK ZIP](https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/51993413810/artifacts/17929822746) (9,370,267 bytes; expires 2027-01-25 18:58 UTC). Device not tested.
+- Next: targeted V0.4-A migration/import and TAP/HOLD regression check on vivo X200s; then V0.4-B builder. The redesign-only push trigger packages the debug test APK automatically; main behavior is unchanged.
 - Before installing a new debug APK, export rotations: CI debug signing may differ, forcing an uninstall.
 
 ## Milestone status summary

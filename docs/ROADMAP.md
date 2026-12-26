@@ -75,9 +75,9 @@
 Game testing, if ever considered, remains subject to third-party game terms and account risk.
 
 
-## v0.4 — Elegant Rotation Builder redesign (USER-APPROVED SCOPE; implementation pending)
+## v0.4 — Elegant Rotation Builder redesign (V0.4-A build verified; device acceptance pending)
 
-- [ ] V0.4-A: v2 domain model, loop settings, sequential/parallel action groups, lossless v1 migration and unit tests (implemented; CI verification pending)
+- [x] V0.4-A: v2 domain model, loop settings, sequential/parallel action groups, lossless v1 migration and unit tests (implemented; Build #47 PASS, 26/26 unit tests; device acceptance pending)
 - [ ] V0.4-B: Hybrid Rotation/Step/Action Builder with exact editing, reorder, duplicate, delete, Undo/Redo and draft/commit
 - [ ] V0.4-C: Real-screen calibration overlay, numbered markers, free/step placement, reassignment, drag and exact X/Y editing
 - [ ] V0.4-D: Coordinated multi-stroke gesture compiler, joystick path, fixed/infinite loops and inter-loop delay
