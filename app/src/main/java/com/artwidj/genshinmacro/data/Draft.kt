@@ -31,6 +31,7 @@ class Draft(context: Context, original: Rotation?) {
     var captureDelay by mutableStateOf(0L)
     var captureHold by mutableStateOf(500L)
     var captureRepeat by mutableStateOf(1)
+    var captureOffset by mutableStateOf(0L)
     var captureFree by mutableStateOf(false)
 
     var closed by mutableStateOf(false)

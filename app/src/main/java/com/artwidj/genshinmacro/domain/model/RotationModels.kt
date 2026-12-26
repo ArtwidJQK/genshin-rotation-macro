@@ -56,6 +56,7 @@ sealed interface RotationAction {
     val delayAfterMs: Long
     val points: List<NormalizedPoint>
     val repeatCount: Int
+    val startOffsetMs: Long
 
     data class Tap(
         override val id: String = UUID.randomUUID().toString(),
@@ -63,7 +64,8 @@ sealed interface RotationAction {
         override val delayAfterMs: Long = 0L,
         // Preserve dormant HOLD timing from v1 for lossless migration and later editing.
         val holdDurationMs: Long = GestureCommand.MIN_HOLD_DURATION_MS,
-        override val repeatCount: Int = 1
+        override val repeatCount: Int = 1,
+        override val startOffsetMs: Long = 0L
     ) : RotationAction {
         override val points get() = listOf(point)
     }
@@ -73,7 +75,8 @@ sealed interface RotationAction {
         val point: NormalizedPoint,
         val durationMs: Long,
         override val delayAfterMs: Long = 0L,
-        override val repeatCount: Int = 1
+        override val repeatCount: Int = 1,
+        override val startOffsetMs: Long = 0L
     ) : RotationAction {
         override val points get() = listOf(point)
     }
@@ -83,7 +86,8 @@ sealed interface RotationAction {
         val path: List<NormalizedPoint>,
         val durationMs: Long,
         override val delayAfterMs: Long = 0L,
-        override val repeatCount: Int = 1
+        override val repeatCount: Int = 1,
+        override val startOffsetMs: Long = 0L
     ) : RotationAction {
         override val points get() = path
     }
@@ -93,7 +97,8 @@ sealed interface RotationAction {
         val path: List<NormalizedPoint>,
         val durationMs: Long,
         override val delayAfterMs: Long = 0L,
-        override val repeatCount: Int = 1
+        override val repeatCount: Int = 1,
+        override val startOffsetMs: Long = 0L
     ) : RotationAction {
         override val points get() = path
     }
@@ -105,7 +110,8 @@ sealed interface RotationAction {
         val target: NormalizedPoint,
         val durationMs: Long,
         override val delayAfterMs: Long = 0L,
-        override val repeatCount: Int = 1
+        override val repeatCount: Int = 1,
+        override val startOffsetMs: Long = 0L
     ) : RotationAction {
         override val points get() = listOf(center, target)
     }
@@ -113,7 +119,8 @@ sealed interface RotationAction {
     data class Delay(
         override val id: String = UUID.randomUUID().toString(),
         val durationMs: Long,
-        override val repeatCount: Int = 1
+        override val repeatCount: Int = 1,
+        override val startOffsetMs: Long = 0L
     ) : RotationAction {
         override val delayAfterMs get() = 0L
         override val points get() = emptyList<NormalizedPoint>()
@@ -137,7 +144,17 @@ sealed interface RotationAction {
         is Delay -> copy(repeatCount = count)
     }
 
+    fun withStartOffset(offset: Long): RotationAction = when (this) {
+        is Tap -> copy(startOffsetMs = offset)
+        is Hold -> copy(startOffsetMs = offset)
+        is Swipe -> copy(startOffsetMs = offset)
+        is Drag -> copy(startOffsetMs = offset)
+        is Joystick -> copy(startOffsetMs = offset)
+        is Delay -> copy(startOffsetMs = offset)
+    }
+
     fun validate(): List<String> = buildList {
+        if (startOffsetMs !in 0L..MAX_START_OFFSET_MS) add("Lệch bắt đầu phải từ 0 đến $MAX_START_OFFSET_MS ms.")
         if (repeatCount !in 1..MAX_REPEAT) add("Số lần lặp thao tác phải từ 1 đến $MAX_REPEAT.")
         if (id.isBlank()) add("Mã thao tác không được để trống.")
         if (points.any { !it.isInBounds() }) add("Tọa độ phải nằm trong khoảng 0.0 đến 1.0.")
@@ -175,6 +192,7 @@ sealed interface RotationAction {
         const val MAX_STROKE_MS = 60_000L
         const val MAX_PATH_POINTS = 100
         const val MAX_REPEAT = 20
+        const val MAX_START_OFFSET_MS = 5_000L
     }
 }
 
@@ -190,9 +208,10 @@ data class ActionGroup(
         if (mode == ExecutionMode.PARALLEL) {
             if (actions.size > MAX_PARALLEL) add("Nhóm song song tối đa $MAX_PARALLEL thao tác.")
             if (actions.any { it is RotationAction.Delay }) add("Nhóm song song không được chứa DELAY.")
+            if (actions.any { it.startOffsetMs + it.ms > 60_000L }) add("Nhóm đồng thời tối đa 60000 ms.")
             if (actions.any { it.repeatCount != 1 }) add("Nhóm đồng thời không hỗ trợ lặp riêng. Dùng nhóm nối tiếp.")
             if (actions.any { it.delayAfterMs != 0L }) add("Thao tác song song không được có độ trễ riêng.")
-        }
+        } else if (actions.any { it.startOffsetMs != 0L }) add("Lệch bắt đầu chỉ dùng trong nhóm đồng thời.")
         actions.forEach { addAll(it.validate()) }
     }
 

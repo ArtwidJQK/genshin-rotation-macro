@@ -57,6 +57,7 @@ class NamedStepTest {
         val json = RotationJsonCodec.encodeSingle(r)
             .replace("\"schemaVersion\": 3", "\"schemaVersion\": 2")
             .replace(Regex("\\s*\"repeatCount\": 1,?"), "")
+            .replace(Regex("\\s*\"startOffsetMs\": 0,?"), "")
         val result = RotationJsonCodec.decodeRotations(json) as DecodeResult.Success
         assertEquals(2, result.migratedFromVersion)
         assertEquals(r, result.value.single())
@@ -92,4 +93,24 @@ class NamedStepTest {
         assertEquals(2, batch.strokes.size)
         assertEquals(listOf(a.id, b.id), changed.steps.single().groups.single().actions.map { it.id })
     }
+    @Test fun offsetTapStartsDuringHoldAndBatchUsesLatestEnd() {
+        val hold = RotationAction.Hold(point = p, durationMs = 1_200)
+        val tap = RotationAction.Tap(point = q, startOffsetMs = 500)
+        val late = RotationAction.Tap(point = q, startOffsetMs = 1_300)
+        val g = ActionGroup(mode = ExecutionMode.PARALLEL, actions = listOf(hold, tap, late))
+        val r = Rotation(name = "Overlap", steps = listOf(RotationStep(label = "Mavuika", groups = listOf(g))))
+        val batch = r.steps.single().compile(viewport).single().gesture as GestureCommand.Batch
+        assertEquals(listOf(0L, 500L, 1_300L), batch.strokes.map { it.startOffsetMs })
+        assertEquals(1_350L, batch.durationMs)
+        assertEquals(1_350L, r.steps.single().ms)
+        val decoded = RotationJsonCodec.decodeRotations(RotationJsonCodec.encodeSingle(r)) as DecodeResult.Success
+        assertEquals(r, decoded.value.single())
+        assertEquals(500L, tap.edit(path = listOf(p)).startOffsetMs)
+        assertTrue(g.copy(mode = ExecutionMode.SEQUENTIAL).validate().isNotEmpty())
+        assertTrue(r.changeGroupMode(g.id, ExecutionMode.SEQUENTIAL).validateForExecution().isEmpty())
+        assertTrue(tap.withStartOffset(5_001L).validate().isNotEmpty())
+        val long = RotationAction.Swipe(path = listOf(p,q), durationMs = 60_000, startOffsetMs = 1)
+        assertTrue(g.copy(actions = listOf(long)).validate().isNotEmpty())
+    }
+
 }

@@ -1,5 +1,5 @@
 ## 2026-12-27 — v0.4.2 · named steps, repeat, Ocean Glass
-- Named step capture, pinned step selector, multiple TAP/HOLD actions within a step, sequential or simultaneous group creation, repeat per sequential action, explicit group conversion and animated marker selection.
+- Named step capture, pinned step selector, multiple TAP/HOLD actions within a step, sequential or simultaneous group creation, repeat per sequential action, optional start offsets in simultaneous groups (0–5000ms), explicit group conversion and animated marker selection.
 - Schema v3 with v1/v2 read and migration backup; Mavuika sample import (16 steps, 17 actions), non-overwriting.
 - Ocean-blue palette, animated atmospheric background with horizon silhouettes and virtual drizzle, gradient glass surfaces and press animation. No added permissions, no true 3D/weather engine.
 - CI/device validation pending.

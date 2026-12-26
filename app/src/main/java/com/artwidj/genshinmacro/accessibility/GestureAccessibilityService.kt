@@ -75,7 +75,7 @@ class GestureAccessibilityService : AccessibilityService() {
                 moveTo(start.x, start.y)
                 stroke.points.drop(1).forEach { lineTo(it.x, it.y) }
             }
-            builder.addStroke(GestureDescription.StrokeDescription(path, 0L, stroke.durationMs))
+            builder.addStroke(GestureDescription.StrokeDescription(path, stroke.startOffsetMs, stroke.durationMs))
         }
         val description = builder.build()
 

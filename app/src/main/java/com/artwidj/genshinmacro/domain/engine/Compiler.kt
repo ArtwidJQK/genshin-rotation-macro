@@ -2,7 +2,7 @@ package com.artwidj.genshinmacro.domain.engine
 
 import com.artwidj.genshinmacro.domain.model.*
 
-data class Stroke(val points: List<ScreenPoint>, val durationMs: Long)
+data class Stroke(val points: List<ScreenPoint>, val durationMs: Long, val startOffsetMs: Long = 0L)
 
 data class Operation(val gesture: GestureCommand? = null, val waitMs: Long = 0)
 
@@ -13,7 +13,7 @@ fun RotationStep.compile(viewport: ViewportInfo): List<Operation> = buildList {
         require(path.size == 1 || path.any { it != path.first() }) {
             "Đường đi cần hai vị trí khác nhau."
         }
-        return Stroke(path, a.ms)
+        return Stroke(path, a.ms, a.startOffsetMs)
     }
     groups.forEach { g ->
         if (g.mode == ExecutionMode.PARALLEL) {

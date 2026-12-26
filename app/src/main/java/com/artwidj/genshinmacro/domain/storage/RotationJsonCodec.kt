@@ -154,7 +154,7 @@ object RotationJsonCodec {
         JSONArray().apply { path.forEach { put(encodePoint(it)) } }
 
     private fun encodeAction(action: RotationAction): JSONObject {
-        val o = JSONObject().put("id", action.id).put("repeatCount", action.repeatCount)
+        val o = JSONObject().put("id", action.id).put("repeatCount", action.repeatCount).put("startOffsetMs", action.startOffsetMs)
         when (action) {
             is RotationAction.Tap -> encodePoint(action.point, o.put("type", "TAP"))
                 .put("holdDurationMs", action.holdDurationMs)
@@ -219,7 +219,9 @@ object RotationJsonCodec {
         val type = o.text("type")
         val count = if (o.has("repeatCount")) o.whole("repeatCount") else 1L
         if (count !in 1L..RotationAction.MAX_REPEAT.toLong()) throw SchemaException("số lần lặp thao tác ngoài giới hạn")
-        if (type == "DELAY") return RotationAction.Delay(id, o.whole("durationMs"), count.toInt())
+        val offset = if (o.has("startOffsetMs")) o.whole("startOffsetMs") else 0L
+        if (offset !in 0L..RotationAction.MAX_START_OFFSET_MS) throw SchemaException("lệch bắt đầu ngoài giới hạn")
+        if (type == "DELAY") return RotationAction.Delay(id, o.whole("durationMs"), count.toInt(), offset)
         val after = o.whole("delayAfterMs")
         return when (type) {
             "TAP" -> RotationAction.Tap(id, point(o), after,
@@ -231,7 +233,7 @@ object RotationJsonCodec {
                 id, point(o), point(o, "targetX", "targetY"), o.whole("durationMs"), after
             )
             else -> throw SchemaException("loại thao tác '$type' không được hỗ trợ")
-        }.withRepeat(count.toInt())
+        }.withRepeat(count.toInt()).withStartOffset(offset)
     }
 
     private fun decodeStepV2(o: JSONObject) = RotationStep(

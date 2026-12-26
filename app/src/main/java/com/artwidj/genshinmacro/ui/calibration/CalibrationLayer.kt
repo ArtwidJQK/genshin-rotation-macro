@@ -72,6 +72,7 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
     var pendingName by remember { mutableStateOf(activeStep?.label ?: draft.captureStepName.ifBlank { "Bước ${r.steps.size + 1}" }) }
     var mode by remember { mutableStateOf(draft.captureMode) }
     var placementRepeat by remember { mutableStateOf(draft.captureRepeat) }
+    var placementOffset by remember { mutableStateOf(draft.captureOffset) }
     var placing by remember { mutableStateOf(true) }
     var placementKind by remember { mutableStateOf(draft.captureKind) }
     var placementDelay by remember { mutableStateOf(draft.captureDelay) }
@@ -193,9 +194,10 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                                 val groupMode = activeGroup?.mode ?: mode
                                 val delay = if (groupMode == ExecutionMode.PARALLEL) 0L else placementDelay
                                 val repeat = if (groupMode == ExecutionMode.PARALLEL) 1 else placementRepeat
+                                val offset = if (groupMode == ExecutionMode.PARALLEL) placementOffset else 0L
                                 val a = if (placementKind == Kind.HOLD)
-                                    RotationAction.Hold(point = p, durationMs = placementHold, delayAfterMs = delay, repeatCount = repeat)
-                                else RotationAction.Tap(point = p, delayAfterMs = delay, holdDurationMs = placementHold, repeatCount = repeat)
+                                    RotationAction.Hold(point = p, durationMs = placementHold, delayAfterMs = delay, repeatCount = repeat, startOffsetMs = offset)
+                                else RotationAction.Tap(point = p, delayAfterMs = delay, holdDurationMs = placementHold, repeatCount = repeat, startOffsetMs = offset)
                                 val next = if (freePlacement) latest.place(a, null)
                                     else latest.appendToStep(a, step?.id, activeGroup?.id, pendingName, groupMode)
                                 draft.update(next)
@@ -272,6 +274,7 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                             draft.captureDelay = placementDelay
                             draft.captureHold = placementHold
                             draft.captureRepeat = placementRepeat
+                            draft.captureOffset = placementOffset
                             draft.captureGroupId = target
                             draft.captureMode = actualMode
                             draft.captureStepName = pendingName
@@ -305,7 +308,7 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                             placing = false
                             expanded = !expanded && marker != null
                         }
-                        Tool(if (actualMode == ExecutionMode.PARALLEL) "∥ Đồng thời" else "→ Nối tiếp · ×$placementRepeat") { expanded = true }
+                        Tool(if (actualMode == ExecutionMode.PARALLEL) "∥ +${placementOffset}ms" else "→ Nối tiếp · ×$placementRepeat") { expanded = true }
                         Tool("Hoàn tác", draft.canUndo) { draft.undo() }
                         Tool(if (expanded) "Gọn" else "Chi tiết") { expanded = !expanded }
                     }
@@ -367,7 +370,7 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                                     }
                                     Text("Chuyển action tới", color = AppPalette.Info)
                                     Tools {
-                                        Tool("Tự do", marker.group != null) {
+                                        Tool("Tự do", marker.group != null && a.startOffsetMs == 0L) {
                                             draft.update(r.without(a.id).place(a, null))
                                             chooseStep(null)
                                             freePlacement = true
@@ -376,8 +379,8 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                                         }
                                         r.steps.forEach { step ->
                                             step.groups.forEachIndexed { i, g ->
-                                                val fits = g.mode == ExecutionMode.SEQUENTIAL ||
-                                                    (a.repeatCount == 1 && a.delayAfterMs == 0L && a !is RotationAction.Delay)
+                                                val fits = (g.mode == ExecutionMode.SEQUENTIAL && a.startOffsetMs == 0L) ||
+                                                    (g.mode == ExecutionMode.PARALLEL && a.repeatCount == 1 && a.delayAfterMs == 0L && a !is RotationAction.Delay)
                                                 Tool("${step.label} · ${i+1}", g.id != marker.group?.id && fits) {
                                                     val next = r.without(a.id).place(a, g.id)
                                                     draft.update(next)
@@ -432,7 +435,7 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                             }
                             Text("∥ = chạm/giữ cùng lúc. → = từng action theo thứ tự. Nhóm mới tạo khi đặt điểm đầu tiên.", style = MaterialTheme.typography.labelSmall)
                             if (destination != null) Tools {
-                                Tool("Nhóm →", selected = actualMode == ExecutionMode.SEQUENTIAL) {
+                                Tool("Nhóm → (bỏ lệch)", selected = actualMode == ExecutionMode.SEQUENTIAL) {
                                     draft.update(r.changeGroupMode(destination.id, ExecutionMode.SEQUENTIAL))
                                 }
                                 Tool("Nhóm ∥ (bỏ nghỉ)", destination.actions.none { it.repeatCount != 1 || it is RotationAction.Delay } && destination.actions.size <= ActionGroup.MAX_PARALLEL, actualMode == ExecutionMode.PARALLEL) {
@@ -446,6 +449,17 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                                 Tools {
                                     listOf(1, 2, 3, 5, 10).forEach { n -> Tool("×$n", selected = placementRepeat == n) { placementRepeat = n } }
                                 }
+                            }
+                            if (actualMode == ExecutionMode.PARALLEL) {
+                                Field("Bắt đầu điểm mới · 0–5000 ms", placementOffset, true) { raw ->
+                                    raw.toLongOrNull()?.takeIf { it in 0..RotationAction.MAX_START_OFFSET_MS }?.let { placementOffset = it } != null
+                                }
+                                Tools {
+                                    listOf(0L, 100L, 250L, 500L, 1000L).forEach { ms ->
+                                        Tool("+${ms}ms", selected = placementOffset == ms) { placementOffset = ms }
+                                    }
+                                }
+                                Text("0 ms = cùng lúc; 250 ms = chạm trễ hơn 0,25 giây. Android có thể hoàn tất nhóm đã nhận dù bấm Dừng.", style = MaterialTheme.typography.labelSmall, color = AppPalette.Info)
                             }
                             if (placementKind == Kind.HOLD)
                                 Field("Giữ điểm mới (ms)", placementHold, true) { raw ->

@@ -44,10 +44,10 @@ sealed interface GestureCommand {
     data class Batch(val strokes: List<Stroke>) : GestureCommand {
         init {
             require(strokes.size in 1..10)
-            require(strokes.all { it.points.isNotEmpty() && it.durationMs in 1..60000L })
+            require(strokes.all { it.points.isNotEmpty() && it.durationMs in 1..60000L && it.startOffsetMs in 0L..5000L && it.startOffsetMs + it.durationMs <= 60000L })
         }
         override val point = strokes.first().points.first()
-        override val durationMs = strokes.maxOf { it.durationMs }
+        override val durationMs = strokes.maxOf { it.startOffsetMs + it.durationMs }
     }
 
     companion object {

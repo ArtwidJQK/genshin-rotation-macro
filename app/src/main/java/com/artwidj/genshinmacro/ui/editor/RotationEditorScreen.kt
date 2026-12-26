@@ -275,8 +275,8 @@ fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) 
                                         style = MaterialTheme.typography.titleMedium,
                                     )
                                     Tools {
-                                        Tool("Nối tiếp", selected = !parallel) {
-                                            set(g.copy(mode = ExecutionMode.SEQUENTIAL))
+                                        Tool("Nối tiếp (bỏ lệch)", selected = !parallel) {
+                                            draft.update(r.changeGroupMode(g.id, ExecutionMode.SEQUENTIAL))
                                         }
                                         Tool("Đồng thời (bỏ nghỉ)", g.actions.size <= ActionGroup.MAX_PARALLEL && g.actions.none { it is RotationAction.Delay || it.repeatCount != 1 }, parallel) {
                                             draft.update(r.changeGroupMode(g.id, ExecutionMode.PARALLEL))
@@ -291,7 +291,7 @@ fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) 
                                 }
                             }
                             g.actions.forEachIndexed { ai, a ->
-                                val start = elapsed
+                                val start = elapsed + if (parallel) a.startOffsetMs else 0L
                                 item(key = "action-" + a.id) {
                                     Column(
                                         (if (AppPalette.style.duration == 0) Modifier
@@ -299,7 +299,7 @@ fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) 
                                             .padding(start = 12.dp)
                                     ) {
                                         Text(
-                                            "${if (parallel) "∥" else ai+1}   ${a.kind} ×${a.repeatCount}  ·  ${a.ms} ms  +  ${a.delayAfterMs} ms"
+                                            "${if (parallel) "∥" else ai+1}   ${a.kind} ×${a.repeatCount}  ·  ${a.ms} ms  +  ${a.delayAfterMs} ms" + if (parallel) " · lệch ${a.startOffsetMs}ms" else ""
                                         )
                                         if (timeline) {
                                             Text(
@@ -382,7 +382,7 @@ fun ActionFields(
     change: (RotationAction) -> Unit,
 ) {
     fun apply(next: RotationAction): Boolean {
-        if (next.validate().isNotEmpty()) return false
+        if (next.validate().isNotEmpty() || (parallel && next.startOffsetMs + next.ms > 60_000L)) return false
         change(next)
         return true
     }
@@ -405,7 +405,18 @@ fun ActionFields(
                     Tool("×$n", selected = a.repeatCount == n) { apply(a.withRepeat(n)) }
                 }
             }
-        } else Text("Đồng thời · mỗi action chạy một lần", color = AppPalette.Info)
+        } else {
+            Text("Đồng thời · mỗi action chạy một lần", color = AppPalette.Info)
+            Field("Bắt đầu sau · 0–5000 ms", a.startOffsetMs, true) { raw ->
+                raw.toLongOrNull()?.takeIf { it in 0..RotationAction.MAX_START_OFFSET_MS && it + a.ms <= 60_000L }
+                    ?.let { apply(a.withStartOffset(it)) } == true
+            }
+            Tools {
+                listOf(0L, 100L, 250L, 500L, 1000L).forEach { ms ->
+                    Tool("+${ms}ms", a.ms + ms <= 60_000L, a.startOffsetMs == ms) { apply(a.withStartOffset(ms)) }
+                }
+            }
+        }
         val range =
             when (a) {
                 is RotationAction.Hold -> "80–10000"

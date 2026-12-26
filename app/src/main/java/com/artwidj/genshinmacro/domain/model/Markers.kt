@@ -101,5 +101,5 @@ fun Rotation.appendToStep(
 fun Rotation.changeGroupMode(groupId: String, mode: ExecutionMode): Rotation =
     copy(steps = steps.map { s -> s.copy(groups = s.groups.map { g ->
         if (g.id != groupId || g.mode == mode) g else g.copy(mode = mode,
-            actions = if (mode == ExecutionMode.PARALLEL) g.actions.map { it.edit(after = 0) } else g.actions)
+            actions = if (mode == ExecutionMode.PARALLEL) g.actions.map { it.edit(after = 0) } else g.actions.map { it.withStartOffset(0L) })
     }) })
