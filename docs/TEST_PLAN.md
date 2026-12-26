@@ -1,3 +1,11 @@
+# v0.4.2 device check (addendum)
+- Export existing rotations first; install the CI artifact for v0.4.2. Check existing v2 data survives migration and no auto-play.
+- Open floating + Chuỗi, name the first step Mavuika, place E; + Bước, name Bennett, place Q; + Bước, name Xilonen, place E and TAP ×2. Add Citlali with E then Q. Verify action order, counts, names, and exact coordinates after reopening. Repeat delay applies per repetition.
+- Create a ∥ group with TAP and HOLD at different positions. Use Gesture Test to confirm both start together and HOLD continues after TAP ends. Repeat must be in a sequential group. Confirm Stop and pause/resume remain safe.
+- Thao tác tay, move to another screen, resume with pencil; verify selected step/group/settings retained. Check marker halo, overlapping markers, dock top/bottom, keyboard and reduced motion.
+- Import Mavuika from the sample card, compare its 16 steps/17 actions and delays against the original export. Existing rotations unchanged; calibration is still required.
+- Observe ocean theme in both app and floating capture, with motion off and on; verify legible controls and no background blur. Check actual Android performance on vivo.
+
 # v0.4 acceptance · vivo X200s / OriginOS
 
 **DEVICE ACCEPTANCE PENDING**. Use one debug build. Record SHA, Android and OriginOS versions, font and display scale, orientation, actual result and reproduction steps. Stop at any unexpected dispatch or data loss. Disable the gesture service through Android Settings if controls become unavailable. Start on the controlled **Thử cử chỉ** screen. Keep all test coordinates inside its targets. No third-party app is needed.

@@ -20,13 +20,13 @@ sealed interface DecodeResult<out T> {
 }
 
 /**
- * Versioned JSON codec for rotations (schema v2, reads v1).
+ * Versioned JSON codec for rotations (schema v3, reads v1/v2).
  *
  * Uses org.json so there are zero runtime reflection/plugin dependencies and
  * identical behavior on Android and JVM unit tests (with org.json test artifact).
  */
 object RotationJsonCodec {
-    const val CURRENT_SCHEMA_VERSION = 2
+    const val CURRENT_SCHEMA_VERSION = 3
 
     fun encodeRotations(rotations: List<Rotation>): String {
         val root = JSONObject().apply {
@@ -154,7 +154,7 @@ object RotationJsonCodec {
         JSONArray().apply { path.forEach { put(encodePoint(it)) } }
 
     private fun encodeAction(action: RotationAction): JSONObject {
-        val o = JSONObject().put("id", action.id)
+        val o = JSONObject().put("id", action.id).put("repeatCount", action.repeatCount)
         when (action) {
             is RotationAction.Tap -> encodePoint(action.point, o.put("type", "TAP"))
                 .put("holdDurationMs", action.holdDurationMs)
@@ -217,7 +217,9 @@ object RotationJsonCodec {
     private fun decodeAction(o: JSONObject): RotationAction {
         val id = o.text("id")
         val type = o.text("type")
-        if (type == "DELAY") return RotationAction.Delay(id, o.whole("durationMs"))
+        val count = if (o.has("repeatCount")) o.whole("repeatCount") else 1L
+        if (count !in 1L..RotationAction.MAX_REPEAT.toLong()) throw SchemaException("số lần lặp thao tác ngoài giới hạn")
+        if (type == "DELAY") return RotationAction.Delay(id, o.whole("durationMs"), count.toInt())
         val after = o.whole("delayAfterMs")
         return when (type) {
             "TAP" -> RotationAction.Tap(id, point(o), after,
@@ -229,7 +231,7 @@ object RotationJsonCodec {
                 id, point(o), point(o, "targetX", "targetY"), o.whole("durationMs"), after
             )
             else -> throw SchemaException("loại thao tác '$type' không được hỗ trợ")
-        }
+        }.withRepeat(count.toInt())
     }
 
     private fun decodeStepV2(o: JSONObject) = RotationStep(
@@ -287,7 +289,7 @@ object RotationJsonCodec {
                 orientation = orientation,
                 steps = steps,
                 updatedAtEpochMs = updatedAt,
-                free = if (schemaVersion == 2 && obj.has("free")) obj.items("free", ::decodeAction) else emptyList(),
+                free = if (schemaVersion >= 2 && obj.has("free")) obj.items("free", ::decodeAction) else emptyList(),
                 loop = loop
             )
         )

@@ -55,13 +55,15 @@ sealed interface RotationAction {
     val id: String
     val delayAfterMs: Long
     val points: List<NormalizedPoint>
+    val repeatCount: Int
 
     data class Tap(
         override val id: String = UUID.randomUUID().toString(),
         val point: NormalizedPoint,
         override val delayAfterMs: Long = 0L,
         // Preserve dormant HOLD timing from v1 for lossless migration and later editing.
-        val holdDurationMs: Long = GestureCommand.MIN_HOLD_DURATION_MS
+        val holdDurationMs: Long = GestureCommand.MIN_HOLD_DURATION_MS,
+        override val repeatCount: Int = 1
     ) : RotationAction {
         override val points get() = listOf(point)
     }
@@ -70,7 +72,8 @@ sealed interface RotationAction {
         override val id: String = UUID.randomUUID().toString(),
         val point: NormalizedPoint,
         val durationMs: Long,
-        override val delayAfterMs: Long = 0L
+        override val delayAfterMs: Long = 0L,
+        override val repeatCount: Int = 1
     ) : RotationAction {
         override val points get() = listOf(point)
     }
@@ -79,7 +82,8 @@ sealed interface RotationAction {
         override val id: String = UUID.randomUUID().toString(),
         val path: List<NormalizedPoint>,
         val durationMs: Long,
-        override val delayAfterMs: Long = 0L
+        override val delayAfterMs: Long = 0L,
+        override val repeatCount: Int = 1
     ) : RotationAction {
         override val points get() = path
     }
@@ -88,7 +92,8 @@ sealed interface RotationAction {
         override val id: String = UUID.randomUUID().toString(),
         val path: List<NormalizedPoint>,
         val durationMs: Long,
-        override val delayAfterMs: Long = 0L
+        override val delayAfterMs: Long = 0L,
+        override val repeatCount: Int = 1
     ) : RotationAction {
         override val points get() = path
     }
@@ -99,14 +104,16 @@ sealed interface RotationAction {
         val center: NormalizedPoint,
         val target: NormalizedPoint,
         val durationMs: Long,
-        override val delayAfterMs: Long = 0L
+        override val delayAfterMs: Long = 0L,
+        override val repeatCount: Int = 1
     ) : RotationAction {
         override val points get() = listOf(center, target)
     }
 
     data class Delay(
         override val id: String = UUID.randomUUID().toString(),
-        val durationMs: Long
+        val durationMs: Long,
+        override val repeatCount: Int = 1
     ) : RotationAction {
         override val delayAfterMs get() = 0L
         override val points get() = emptyList<NormalizedPoint>()
@@ -121,7 +128,17 @@ sealed interface RotationAction {
         is Delay -> copy(id = newId)
     }
 
+    fun withRepeat(count: Int): RotationAction = when (this) {
+        is Tap -> copy(repeatCount = count)
+        is Hold -> copy(repeatCount = count)
+        is Swipe -> copy(repeatCount = count)
+        is Drag -> copy(repeatCount = count)
+        is Joystick -> copy(repeatCount = count)
+        is Delay -> copy(repeatCount = count)
+    }
+
     fun validate(): List<String> = buildList {
+        if (repeatCount !in 1..MAX_REPEAT) add("Số lần lặp thao tác phải từ 1 đến $MAX_REPEAT.")
         if (id.isBlank()) add("Mã thao tác không được để trống.")
         if (points.any { !it.isInBounds() }) add("Tọa độ phải nằm trong khoảng 0.0 đến 1.0.")
         if (delayAfterMs !in RotationStep.MIN_DELAY_MS..RotationStep.MAX_DELAY_MS) {
@@ -157,6 +174,7 @@ sealed interface RotationAction {
         const val MIN_STROKE_MS = 10L
         const val MAX_STROKE_MS = 60_000L
         const val MAX_PATH_POINTS = 100
+        const val MAX_REPEAT = 20
     }
 }
 
@@ -172,6 +190,7 @@ data class ActionGroup(
         if (mode == ExecutionMode.PARALLEL) {
             if (actions.size > MAX_PARALLEL) add("Nhóm song song tối đa $MAX_PARALLEL thao tác.")
             if (actions.any { it is RotationAction.Delay }) add("Nhóm song song không được chứa DELAY.")
+            if (actions.any { it.repeatCount != 1 }) add("Nhóm đồng thời không hỗ trợ lặp riêng. Dùng nhóm nối tiếp.")
             if (actions.any { it.delayAfterMs != 0L }) add("Thao tác song song không được có độ trễ riêng.")
         }
         actions.forEach { addAll(it.validate()) }
@@ -199,7 +218,7 @@ data class RotationStep(
 ) {
     fun asSimple(): SimpleAction? {
         val group = groups.singleOrNull() ?: return null
-        if (group.mode != ExecutionMode.SEQUENTIAL) return null
+        if (group.mode != ExecutionMode.SEQUENTIAL || group.actions.any { it.repeatCount != 1 }) return null
         return when (val a = group.actions.singleOrNull()) {
             is RotationAction.Tap ->
                 SimpleAction(ActionType.TAP, a.point, a.holdDurationMs, a.delayAfterMs)
@@ -294,6 +313,7 @@ data class Rotation(
         }
         if (steps.size > MAX_STEPS) add("Mỗi chuỗi tối đa $MAX_STEPS bước.")
         addAll(loop.validate())
+        if (steps.sumOf { step -> step.groups.sumOf { group -> group.actions.sumOf { it.repeatCount.toLong() } } } > 20_000) add("Mỗi vòng tối đa 20000 thao tác sau khi tính lặp.")
         val seenIds = mutableSetOf<String>()
         val seenGroupIds = mutableSetOf<String>()
         val seenActionIds = mutableSetOf<String>()

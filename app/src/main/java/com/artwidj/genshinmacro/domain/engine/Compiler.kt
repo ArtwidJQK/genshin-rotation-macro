@@ -20,6 +20,7 @@ fun RotationStep.compile(viewport: ViewportInfo): List<Operation> = buildList {
             add(Operation(GestureCommand.Batch(g.actions.map(::stroke))))
         } else
             g.actions.forEach { a ->
+                repeat(a.repeatCount) {
                 when (a) {
                     is RotationAction.Delay -> add(Operation(waitMs = a.ms))
                     is RotationAction.Tap ->
@@ -29,6 +30,7 @@ fun RotationStep.compile(viewport: ViewportInfo): List<Operation> = buildList {
                     else -> add(Operation(GestureCommand.Batch(listOf(stroke(a)))))
                 }
                 if (a.delayAfterMs > 0) add(Operation(waitMs = a.delayAfterMs))
+                }
             }
     }
 }

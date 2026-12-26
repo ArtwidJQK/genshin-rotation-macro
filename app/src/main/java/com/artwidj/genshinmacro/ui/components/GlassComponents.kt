@@ -1,6 +1,17 @@
 package com.artwidj.genshinmacro.ui.components
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.sin
 import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,39 +49,46 @@ fun AmbientBackground(
     glowAlpha: Float = 0.11f,
     content: @Composable BoxScope.() -> Unit
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(AppPalette.Background, AppPalette.Background)
-                )
-            )
-    ) {
-        Box(
-            Modifier
-                .size(300.dp)
-                .align(Alignment.TopEnd)
-                .alpha(glowAlpha)
-                .background(
-                    Brush.radialGradient(
-                        listOf(AppPalette.Accent, AppPalette.Accent.copy(0f))
-                    ),
-                    CircleShape
-                )
+    val dark = AppPalette.dark
+    val accent = AppPalette.Accent
+    val animated = AppPalette.style.duration > 0
+    val phase = if (animated) {
+        rememberInfiniteTransition(label = "Ocean current").animateFloat(
+            0f, (2 * Math.PI).toFloat(),
+            infiniteRepeatable(tween(18000, easing = LinearEasing)), label = "Tide"
         )
-        Box(
-            Modifier
-                .size(260.dp)
-                .align(Alignment.BottomStart)
-                .alpha(0.08f)
-                .background(
-                    Brush.radialGradient(
-                        listOf(Color(0xFF6A63C8), Color(0x006A63C8))
-                    ),
-                    CircleShape
-                )
-        )
+    } else null
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+        if (dark) listOf(Color(0xFF07182B), Color(0xFF133E5B), Color(0xFF061729))
+        else listOf(Color(0xFFF5FCFF), Color(0xFFCDE7F7), Color(0xFFEAF6FD))
+    ))) {
+        Canvas(Modifier.fillMaxSize()) {
+            val t = phase?.value ?: 0f
+            val w = size.width
+            val h = size.height
+            val glow = Offset(w * (.67f + .12f * sin(t)), h * (.18f + .06f * sin(t + 1f)))
+            drawCircle(Brush.radialGradient(listOf(accent.copy(glowAlpha * 2.2f), Color.Transparent),
+                center = glow, radius = w * .72f), w * .72f, glow)
+            val lower = Offset(w * (.24f + .10f * sin(t + 2f)), h * .80f)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF2A9CB6).copy(if (dark) .20f else .12f), Color.Transparent),
+                center = lower, radius = w * .72f), w * .72f, lower)
+            // Thin, offset caustic curves suggest light refracted across water, without expensive blur.
+            repeat(5) { i ->
+                val path = Path()
+                for (x in 0..40) {
+                    val u = x / 40f
+                    val y = h * (.23f + i * .145f) + sin(u * 6.2f + t + i * .65f) * h * .034f
+                    if (x == 0) path.moveTo(0f, y) else path.lineTo(w * u, y)
+                }
+                drawPath(path, accent.copy(if (dark) .055f else .10f), style = Stroke(1.2.dp.toPx()))
+            }
+            // Atmospheric drifting mist droplets. Fixed seed positions, motion can be disabled.
+            repeat(24) { i ->
+                val x = w * (((i * 73) % 101) / 101f + .012f * sin(t + i))
+                val y = h * (((i * 41) % 97) / 97f + .016f * sin(t * 2f + i))
+                drawCircle(accent.copy(if (dark) .12f else .18f), (1f + (i % 3) * .45f).dp.toPx(), Offset(x, y))
+            }
+        }
         content()
     }
 }
@@ -87,10 +105,10 @@ fun GlassCard(
             .clip(RoundedCornerShape(AppPalette.radius))
             .background(
                 Brush.linearGradient(
-                    listOf(AppPalette.SurfaceGlass, AppPalette.SurfaceGlass.copy(alpha = AppPalette.style.opacity / 110f))
+                    listOf(androidx.compose.ui.graphics.lerp(AppPalette.SurfaceGlass, AppPalette.Accent, .10f), AppPalette.SurfaceGlass.copy(alpha = AppPalette.style.opacity / 115f), AppPalette.SurfaceGlass)
                 )
             )
-            .border(1.dp, AppPalette.BorderGlass, RoundedCornerShape(AppPalette.radius))
+            .border(1.dp, Brush.linearGradient(listOf(AppPalette.Accent.copy(.48f), AppPalette.BorderGlass, AppPalette.Accent.copy(.08f))), RoundedCornerShape(AppPalette.radius))
             .padding(contentPadding.dp),
         content = content
     )
@@ -190,7 +208,12 @@ fun GlassPrimaryButton(
         highlighted -> AppPalette.Accent
         else -> AppPalette.SurfaceGlass
     }
-    androidx.compose.material3.Button(onClick, modifier.heightIn(min = 50.dp), enabled,
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed && AppPalette.style.duration > 0) .97f else 1f,
+        tween(AppPalette.style.duration), label = "Glass press")
+    androidx.compose.material3.Button(onClick, modifier.heightIn(min = 50.dp).graphicsLayer { scaleX = scale; scaleY = scale }, enabled,
+        interactionSource = interactions,
         shape = RoundedCornerShape(15.dp),
         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = color,
             contentColor = if (danger || highlighted) AppPalette.Background else AppPalette.PrimaryText)) {

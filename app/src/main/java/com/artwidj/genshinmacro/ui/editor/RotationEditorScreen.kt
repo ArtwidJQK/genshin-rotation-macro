@@ -213,7 +213,7 @@ fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) 
                                                 if (g.mode == ExecutionMode.PARALLEL) " + "
                                                 else " › "
                                             ) {
-                                                it.kind.name
+                                                it.kind.name + if (it.repeatCount > 1) " ×${it.repeatCount}" else ""
                                             }
                                         },
                                     color = AppPalette.SecondaryText,
@@ -244,6 +244,7 @@ fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) 
                                 }
                             }
                             Tools {
+                                Tool("Đặt trên màn hình", selected = true) { draft.captureFree = false; draft.captureStepId = step.id; draft.captureGroupId = step.groups.lastOrNull()?.id; draft.captureMode = step.groups.lastOrNull()?.mode ?: ExecutionMode.SEQUENTIAL; calibrate() }
                                 Tool("+ Nhóm") {
                                     update(step.copy(groups = step.groups + newGroup()))
                                 }
@@ -277,12 +278,12 @@ fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) 
                                         Tool("Nối tiếp", selected = !parallel) {
                                             set(g.copy(mode = ExecutionMode.SEQUENTIAL))
                                         }
-                                        Tool("Đồng thời", selected = parallel) {
-                                            set(g.copy(mode = ExecutionMode.PARALLEL))
+                                        Tool("Đồng thời (bỏ nghỉ)", g.actions.size <= ActionGroup.MAX_PARALLEL && g.actions.none { it is RotationAction.Delay || it.repeatCount != 1 }, parallel) {
+                                            draft.update(r.changeGroupMode(g.id, ExecutionMode.PARALLEL))
                                         }
                                     }
                                     Tools {
-                                        Tool("+ Tác vụ") {
+                                        Tool("+ Action") {
                                             set(g.copy(actions = g.actions + newGroup().actions))
                                         }
                                         Arrange(step.groups, gi, g::cloneGroup, ::groups)
@@ -298,22 +299,22 @@ fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) 
                                             .padding(start = 12.dp)
                                     ) {
                                         Text(
-                                            "${if (parallel) "∥" else ai+1}   ${a.kind}  ·  ${a.ms} ms  +  ${a.delayAfterMs} ms"
+                                            "${if (parallel) "∥" else ai+1}   ${a.kind} ×${a.repeatCount}  ·  ${a.ms} ms  +  ${a.delayAfterMs} ms"
                                         )
                                         if (timeline) {
                                             Text(
-                                                "$start → ${start+a.ms} ms",
+                                                "$start → ${start+a.totalMs} ms",
                                                 color = AppPalette.Info,
                                             )
                                             Row(Modifier.fillMaxWidth()) {
                                                 if (start > 0)
                                                     Spacer(Modifier.weight(start.toFloat()))
                                                 Box(
-                                                    Modifier.weight(a.ms.toFloat())
+                                                    Modifier.weight(a.totalMs.toFloat())
                                                         .height(6.dp)
                                                         .background(AppPalette.Accent)
                                                 )
-                                                val rest = step.ms - start - a.ms
+                                                val rest = step.ms - start - a.totalMs
                                                 if (rest > 0)
                                                     Spacer(Modifier.weight(rest.toFloat()))
                                             }
@@ -327,7 +328,7 @@ fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) 
                                         }
                                     }
                                 }
-                                if (!parallel) elapsed += a.ms + a.delayAfterMs
+                                if (!parallel) elapsed += a.totalMs
                             }
                             if (parallel) elapsed += g.ms
                         }
@@ -395,6 +396,16 @@ fun ActionFields(
         }
     }
     key(a.kind) {
+        if (!parallel) {
+            Field("Số lần lặp · 1–${RotationAction.MAX_REPEAT}", a.repeatCount, true) { raw ->
+                raw.toIntOrNull()?.let { apply(a.withRepeat(it)) } == true
+            }
+            Tools {
+                listOf(1, 2, 3, 5, 10).forEach { n ->
+                    Tool("×$n", selected = a.repeatCount == n) { apply(a.withRepeat(n)) }
+                }
+            }
+        } else Text("Đồng thời · mỗi action chạy một lần", color = AppPalette.Info)
         val range =
             when (a) {
                 is RotationAction.Hold -> "80–10000"

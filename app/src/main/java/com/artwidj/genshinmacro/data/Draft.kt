@@ -23,6 +23,16 @@ class Draft(context: Context, original: Rotation?) {
         private set
 
     var message by mutableStateOf("Bản nháp")
+    var captureStepId by mutableStateOf<String?>(null)
+    var captureGroupId by mutableStateOf<String?>(null)
+    var captureMode by mutableStateOf(ExecutionMode.SEQUENTIAL)
+    var captureStepName by mutableStateOf("")
+    var captureKind by mutableStateOf(Kind.TAP)
+    var captureDelay by mutableStateOf(0L)
+    var captureHold by mutableStateOf(500L)
+    var captureRepeat by mutableStateOf(1)
+    var captureFree by mutableStateOf(false)
+
     var closed by mutableStateOf(false)
         private set
 

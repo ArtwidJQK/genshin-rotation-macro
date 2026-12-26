@@ -467,7 +467,7 @@ class OverlayService : Service() {
         val subtitle =
             TextView(this).apply {
                 text = getString(R.string.idle)
-                setTextColor(Color.rgb(101, 230, 208))
+                setTextColor(Color.rgb(130, 221, 255))
                 textSize = 10f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 letterSpacing = 0.08f
@@ -614,7 +614,7 @@ class OverlayService : Service() {
         if (pending == null) placementDraft = null
         val phaseColor =
             when (snapshot.phase) {
-                ExecutionPhase.RUNNING -> Color.rgb(101, 230, 208)
+                ExecutionPhase.RUNNING -> Color.rgb(130, 221, 255)
                 ExecutionPhase.PAUSED -> Color.rgb(255, 193, 125)
                 ExecutionPhase.ERROR -> Color.rgb(255, 125, 135)
                 ExecutionPhase.COMPLETED -> Color.rgb(140, 215, 224)
@@ -709,13 +709,19 @@ class OverlayService : Service() {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(12).toFloat()
                     setColor(fillColor)
-                    setStroke(dp(1), Color.argb(46, 255, 255, 255))
+                    setStroke(dp(1), Color.argb(77, 153, 221, 255))
                 }
             isClickable = true
             isFocusable = true
             setOnClickListener {
                 if (AppPalette.style.haptic)
                     performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                if (AppPalette.style.duration > 0) {
+                    animate().cancel()
+                    scaleX = .94f
+                    scaleY = .94f
+                    animate().scaleX(1f).scaleY(1f).setDuration(AppPalette.style.duration.toLong()).start()
+                }
                 action()
             }
         }
@@ -732,7 +738,7 @@ class OverlayService : Service() {
             background =
                 GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(Color.argb(100, 235, 245, 250))
+                    setColor(Color.argb(105, 98, 174, 220))
                     setStroke(dp(1), Color.argb(48, 255, 255, 255))
                 }
             elevation = dp(4).toFloat()
@@ -741,6 +747,12 @@ class OverlayService : Service() {
             setOnClickListener {
                 if (AppPalette.style.haptic)
                     performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                if (AppPalette.style.duration > 0) {
+                    animate().cancel()
+                    scaleX = .94f
+                    scaleY = .94f
+                    animate().scaleX(1f).scaleY(1f).setDuration(AppPalette.style.duration.toLong()).start()
+                }
                 action()
             }
         }
@@ -893,6 +905,7 @@ class OverlayService : Service() {
         GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(
+                    androidx.compose.ui.graphics.lerp(AppPalette.SurfaceGlass, AppPalette.Accent, .13f).toArgb(),
                     AppPalette.SurfaceGlass.toArgb(),
                     androidx.compose.ui.graphics
                         .lerp(AppPalette.SurfaceGlass, AppPalette.Accent, .07f)
@@ -901,7 +914,7 @@ class OverlayService : Service() {
             )
             .apply {
                 cornerRadius = dp(if (isBubble) 26 else 27).toFloat()
-                setStroke(dp(1), Color.argb(38, 255, 255, 255))
+                setStroke(dp(1), Color.argb(90, 153, 221, 255))
             }
 
     private fun removeOverlay() {

@@ -1,6 +1,13 @@
-# v0.4.1 (5) · redesign/v0.4-elegant-builder
+# v0.4.2 (6) · redesign/v0.4-elegant-builder
 
 **DEVICE ACCEPTANCE PENDING** on vivo X200s / OriginOS. Use the [one-install plan](../docs/TEST_PLAN.md) only after checking that the Android Build artifact is from the intended commit. Debug keys can differ. Export all rotations outside the app before any uninstall.
+
+## v0.4.2 · named multi-action steps and Ocean Glass
+- User asked for named character steps (Mavuika, Bennett, Xilonen, Citlali), multiple actions per step, repeat counts, simultaneous placement, animated selected marker and elegant blue ocean visual treatment.
+- Floating capture now defaults to adding subsequent points to the same named step. + Bước starts a new named step; select step/group chips to add or edit. New groups and steps materialize only on the first point. Sequential groups support per-action repeat ×1–20; parallel groups dispatch all strokes in one batch (no independent repeat or delay). Conversion to simultaneous explicitly removes post-delays; repeated actions must remain sequential. Hand-through keeps the current step, group and placement settings.
+- Schema v3 preserves repeat counts, accepts v1/v2 with default ×1 and backs up migrated stored data. Mavuika sample is an explicit, non-overwriting import: 16 steps, 17 actions, original coordinates/delays and HOLD timings. No automatic execution or new permissions.
+- Ocean Glass: blue gradients, moving caustic curves and mist particles on main screens; translucent glass cards, press motion, marker halo/pulse and depth. No real weather simulation, full-screen game blur or 3D engine. Motion-off respected.
+- Added five named-step/repeat/parallel/sample migration tests. CI and physical device verification pending.
 
 ## v0.4.1 · quick setup UX
 - Build #48 (v0.4.0, f9577ea) passed 41/41 JVM tests and generated an APK. Physical feedback: playback worked, but creating/editing was cumbersome and placement required revisiting the app.

@@ -84,3 +84,22 @@ fun Rotation.appendPointStep(action: RotationAction): Rotation =
         label = "Bước ${steps.size + 1}",
         groups = listOf(ActionGroup(actions = listOf(action))),
     ))
+
+/** Add a point to a named step, opening a group only when the user places its first action. */
+fun Rotation.appendToStep(
+    action: RotationAction, stepId: String?, groupId: String?, label: String, mode: ExecutionMode
+): Rotation {
+    val step = steps.find { it.id == stepId }
+    val group = step?.groups?.find { it.id == groupId }
+    if (group != null) return place(action, group.id)
+    val newGroup = ActionGroup(mode = mode, actions = listOf(action))
+    return if (step == null) copy(steps = steps + RotationStep(label = label, groups = listOf(newGroup)))
+    else copy(steps = steps.map { if (it.id == step.id) it.copy(groups = it.groups + newGroup) else it })
+}
+
+/** Conversion is explicit: simultaneous strokes have no independent post-delay. */
+fun Rotation.changeGroupMode(groupId: String, mode: ExecutionMode): Rotation =
+    copy(steps = steps.map { s -> s.copy(groups = s.groups.map { g ->
+        if (g.id != groupId || g.mode == mode) g else g.copy(mode = mode,
+            actions = if (mode == ExecutionMode.PARALLEL) g.actions.map { it.edit(after = 0) } else g.actions)
+    }) })

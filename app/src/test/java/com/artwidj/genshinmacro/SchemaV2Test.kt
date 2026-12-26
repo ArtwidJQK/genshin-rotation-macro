@@ -131,9 +131,9 @@ class SchemaV2Test {
             good.replace("\"loop\"", "\"lop\""),
             good.replace("\"delayAfterMs\": 20", "\"delayAfterMs\": \"abc\""),
             good.replace("\"durationMs\": 400", "\"durationMs\": 400.5"),
-            good.replace("\"schemaVersion\": 2", "\"schemaVersion\": 3"),
-            good.replace("\"schemaVersion\": 2", "\"schemaVersion\": 2.5"),
-            good.replace("\"schemaVersion\": 2", "\"schemaVersion\": \"2\"")
+            good.replace("\"schemaVersion\": 3", "\"schemaVersion\": 4"),
+            good.replace("\"schemaVersion\": 3", "\"schemaVersion\": 3.5"),
+            good.replace("\"schemaVersion\": 3", "\"schemaVersion\": \"2\"")
         ).forEachIndexed { i, json ->
             assertTrue("case $i changed", json != good)
             assertTrue("case $i", decode(json) is DecodeResult.Failure)
@@ -171,7 +171,7 @@ class SchemaV2Test {
             assertEquals(2, repo.rotations.value.single().steps.size)
             val backup = dir.listFiles()!!.single { it.name.startsWith("rotations.v1.backup.") }
             assertEquals(v1, backup.readText())
-            assertTrue(file.readText().contains("\"schemaVersion\": 2"))
+            assertTrue(file.readText().contains("\"schemaVersion\": 3"))
             assertEquals(repo.rotations.value, LocalRotationRepository(dir).rotations.value)
         } finally {
             dir.deleteRecursively()

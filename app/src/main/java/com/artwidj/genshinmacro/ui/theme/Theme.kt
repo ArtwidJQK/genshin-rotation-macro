@@ -61,15 +61,15 @@ object AppPalette {
         get() = style.theme == 0 || (style.theme == 2 && night)
 
     val Background
-        get() = if (dark) Color(0xFF0C111B) else Color(0xFFF0F4FA)
+        get() = if (dark) Color(0xFF071A2C) else Color(0xFFE8F5FC)
 
     val SurfaceGlass
-        get() = (if (dark) Color(0xFF1B2636) else Color.White).copy(style.opacity / 100f)
+        get() = (if (dark) Color(0xFF12314A) else Color.White).copy(style.opacity / 100f)
 
     val Accent
         get() =
-            if (dark) listOf(Color(0xFFA7D8F6), Color(0xFF9CDEDA), Color(0xFFCEC1F7))[style.accent]
-            else listOf(Color(0xFF175979), Color(0xFF09645F), Color(0xFF60478D))[style.accent]
+            if (dark) listOf(Color(0xFF99DDFB), Color(0xFF9CDEDA), Color(0xFFCEC1F7))[style.accent]
+            else listOf(Color(0xFF075780), Color(0xFF09645F), Color(0xFF60478D))[style.accent]
 
     val Warning
         get() = if (dark) Color(0xFFFFCB94) else Color(0xFF874708)
@@ -84,12 +84,12 @@ object AppPalette {
         get() = if (dark) Color(0xFFF1F5FC) else Color(0xFF152438)
 
     val SecondaryText
-        get() = if (dark) Color(0xFFB2BED0) else Color(0xFF425570)
+        get() = if (dark) Color(0xFFB4D0E1) else Color(0xFF365B75)
 
     val BorderGlass
-        get() = PrimaryText.copy(.14f)
+        get() = Accent.copy(.24f)
 
-    val radius = 22.dp
+    val radius = 26.dp
     val spacing = 16.dp
     val elevation = 8.dp
 }

@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artwidj.genshinmacro.domain.model.Rotation
+import com.artwidj.genshinmacro.domain.model.RotationSamples
+import com.artwidj.genshinmacro.domain.storage.RotationJsonCodec
 import com.artwidj.genshinmacro.domain.storage.StorageResult
 import com.artwidj.genshinmacro.ui.components.AmbientBackground
 import com.artwidj.genshinmacro.ui.components.GlassCard
@@ -135,6 +137,17 @@ fun RotationListScreen(
                 )
             }
 
+            GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14) {
+                Text("Bản mẫu · Mavuika", color = AppPalette.PrimaryText, fontWeight = FontWeight.Medium)
+                Text("16 bước · 17 action · ngang. Tọa độ gốc; hãy kiểm tra vùng đo trên thiết bị.", color = AppPalette.SecondaryText, fontSize = 12.sp)
+                GlassPrimaryButton("Thêm bản mẫu", onClick = {
+                    val sample = RotationSamples.mavuika()
+                    feedbackMessage = when (val result = onImportJson(RotationJsonCodec.encodeSingle(sample))) {
+                        is StorageResult.Success -> "Đã thêm Mavuika. Không thay thế chuỗi đang có."
+                        is StorageResult.Error -> result.message
+                    }
+                }, modifier = Modifier.fillMaxWidth())
+            }
             if (rotations.isNotEmpty()) {
                 GlassPrimaryButton(
                     text = "Xuất tất cả (JSON)",
@@ -279,14 +292,14 @@ fun RotationListScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Dán nội dung JSON schema v1. Dữ liệu lỗi sẽ bị từ chối và không ảnh hưởng tới chuỗi hiện có.",
+                        "Dán JSON schema v1, v2 hoặc v3. Dữ liệu lỗi sẽ bị từ chối và không ảnh hưởng tới chuỗi hiện có.",
                         color = AppPalette.SecondaryText,
                         fontSize = 12.sp
                     )
                     OutlinedTextField(
                         value = importText,
                         onValueChange = { importText = it },
-                        placeholder = { Text("{\"schemaVersion\": 1, ...}") },
+                        placeholder = { Text("{\"schemaVersion\": 3, ...}") },
                         maxLines = 8,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = AppPalette.Accent,

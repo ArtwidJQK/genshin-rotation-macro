@@ -62,13 +62,15 @@ fun RotationAction.edit(
         Kind.JOYSTICK -> Joystick(id, p, route.last(), duration, after)
         Kind.SWIPE -> Swipe(id, route, duration, after)
         Kind.DRAG -> Drag(id, route, duration, after)
-    }
+    }.withRepeat(repeatCount)
 }
+
+val RotationAction.totalMs get() = (ms + delayAfterMs) * repeatCount
 
 val ActionGroup.ms
     get() =
         if (mode == ExecutionMode.PARALLEL) actions.maxOf { it.ms }
-        else actions.sumOf { it.ms + it.delayAfterMs }
+        else actions.sumOf { it.totalMs }
 val RotationStep.ms
     get() = groups.sumOf { it.ms }
 val Rotation.estimate
