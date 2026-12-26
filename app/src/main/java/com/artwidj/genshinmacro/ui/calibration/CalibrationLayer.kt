@@ -22,6 +22,7 @@ import androidx.lifecycle.*
 import androidx.savedstate.*
 import com.artwidj.genshinmacro.data.*
 import com.artwidj.genshinmacro.di.AppContainer
+import com.artwidj.genshinmacro.domain.engine.GestureCommand
 import com.artwidj.genshinmacro.domain.model.*
 import com.artwidj.genshinmacro.ui.editor.*
 import com.artwidj.genshinmacro.ui.theme.*
@@ -62,11 +63,17 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
     var selected by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val marker = markers.find { it.key == selected }
     var target by remember { mutableStateOf<String?>(null) }
+    var freePlacement by remember { mutableStateOf(false) }
+    var placing by remember { mutableStateOf(true) }
+    var placementKind by remember { mutableStateOf(Kind.TAP) }
+    var placementDelay by remember { mutableStateOf(0L) }
+    var placementHold by remember { mutableStateOf(500L) }
     var expanded by remember { mutableStateOf(false) }
-    var top by remember { mutableStateOf(false) }
+    var top by remember { mutableStateOf(v.orientation == ScreenOrientation.LANDSCAPE) }
     var origin by remember { mutableStateOf(Offset.Zero) }
     var drag by remember { mutableStateOf<NormalizedPoint?>(null) }
     var moving by remember { mutableStateOf(false) }
+    var cancelledGesture by remember { mutableStateOf(false) }
     val density = LocalDensity.current.density
     val paint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -114,8 +121,9 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             drag = null
+                            cancelledGesture = false
                             val hit =
-                                markers
+                                if (placing) null else markers
                                     .minByOrNull { hypot(point(it).x - x, point(it).y - y) }
                                     ?.takeIf {
                                         hypot(point(it).x - x, point(it).y - y) <= 24 * density
@@ -129,7 +137,8 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                         MotionEvent.ACTION_POINTER_DOWN -> {
                             moving = false
                             drag = null
-                            return@pointerInteropFilter false
+                            cancelledGesture = true
+                            return@pointerInteropFilter true
                         }
                         MotionEvent.ACTION_UP -> {
                             val m = markers.find { it.key == selected }
@@ -140,14 +149,24 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                                         m.action.edit(path = m.action.points.replace(m.vertex, it)),
                                     )
                                 }
-                            } else if (p != null) {
-                                val a = RotationAction.Tap(point = p)
-                                draft.update(r.place(a, destination?.id))
-                                selected = a.id to 0
+                            } else if (p != null && placing && !cancelledGesture) {
+                                val latest = draft.value
+                                val activeGroup = latest.steps.flatMap { it.groups }.find { it.id == target }
+                                val delay = if (activeGroup?.mode == ExecutionMode.PARALLEL) 0L else placementDelay
+                                val a = if (placementKind == Kind.HOLD)
+                                    RotationAction.Hold(point = p, durationMs = placementHold, delayAfterMs = delay)
+                                else RotationAction.Tap(point = p, delayAfterMs = delay, holdDurationMs = placementHold)
+                                val next = when {
+                                    activeGroup != null -> latest.place(a, activeGroup.id)
+                                    freePlacement -> latest.place(a, null)
+                                    else -> latest.appendPointStep(a)
+                                }
+                                draft.update(next)
+                                if (draft.value.markers().any { it.action.id == a.id }) selected = a.id to 0
                             }
                             drag = null
                             moving = false
-                            expanded = true
+                            expanded = !placing && selected != null
                         }
                     }
                     true
@@ -193,12 +212,31 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                 color = MaterialTheme.colorScheme.surface.copy(alpha = .97f),
             ) {
                 Column(Modifier.padding(horizontal = 12.dp)) {
+                    // Keep the exit and capture controls in a fixed rail; the detail form alone scrolls.
                     Tools {
-                        Tool("Hủy") { finish(false) }
                         Tool("Xong", selected = true) { finish(true) }
-                        Tool(if (expanded) "Gọn" else "Sửa") { expanded = !expanded }
+                        Tool("Thao tác tay") { exit() }
                         Tool(if (top) "Xuống" else "Lên") { top = !top }
-                        Tool("Thoát, giữ nháp") { exit() }
+                        Tool("Hủy") { finish(false) }
+                    }
+                    Tools {
+                        Tool("Đặt TAP", selected = placing && placementKind == Kind.TAP) {
+                            placing = true
+                            placementKind = Kind.TAP
+                            expanded = false
+                        }
+                        Tool("Đặt HOLD", selected = placing && placementKind == Kind.HOLD) {
+                            placing = true
+                            placementKind = Kind.HOLD
+                            expanded = false
+                        }
+                        Tool("Sửa điểm", selected = !placing) {
+                            placing = false
+                            expanded = true
+                        }
+                        Tool("Trễ ${placementDelay}ms") { expanded = true }
+                        Tool("Hoàn tác", draft.canUndo) { draft.undo() }
+                        Tool(if (expanded) "Gọn" else "Chi tiết") { expanded = !expanded }
                     }
                     Column(
                         Modifier.weight(1f, fill = false)
@@ -207,17 +245,35 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                     ) {
                         val px = marker?.let { point(it) }
                         Text(
-                            if (px == null)
-                                "Chạm để đặt • ${destination?.let { "Trong nhóm" } ?: "Tự do"}"
-                            else
-                                "#${markers.indexOf(marker)+1} · ${marker?.step?.label ?: "Tự do"} · ${px.x.toInt()}, ${px.y.toInt()} px"
+                            if (placing)
+                                "${r.steps.size} bước · Chạm nền để thêm " +
+                                    (destination?.let { "vào nhóm" } ?: if (freePlacement) "điểm tự do" else "bước mới")
+                            else if (px == null) "Chạm số để chọn hoặc kéo điểm"
+                            else "#${markers.indexOf(marker)+1} · ${marker?.step?.label ?: "Tự do"} · ${px.x.toInt()}, ${px.y.toInt()} px"
                         )
-                        if (expanded) {
+                        if (draft.message !in listOf("Bản nháp", "Đang lưu nháp…", "Đã lưu nháp"))
                             Text(draft.message, color = AppPalette.Info)
-                            Text(
-                                "Chuyển hoặc xóa tác vụ cuối sẽ bỏ nhóm và bước trống.",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                        if (expanded) {
+                            if (placementKind == Kind.HOLD)
+                                Field("Giữ điểm mới (ms)", placementHold, true) { raw ->
+                                    val value = raw.toLongOrNull()
+                                    if (value != null && value in GestureCommand.MIN_HOLD_DURATION_MS..GestureCommand.MAX_HOLD_DURATION_MS) {
+                                        placementHold = value
+                                        true
+                                    } else false
+                                }
+                            Field("Nghỉ sau điểm mới (ms)", placementDelay, true) { raw ->
+                                val value = raw.toLongOrNull()
+                                if (value != null && value in RotationStep.MIN_DELAY_MS..RotationStep.MAX_DELAY_MS) {
+                                    placementDelay = value
+                                    true
+                                } else false
+                            }
+                            Tools {
+                                listOf(0L, 100L, 300L, 500L, 1000L).forEach { ms ->
+                                    Tool("$ms ms", selected = placementDelay == ms) { placementDelay = ms }
+                                }
+                            }
                             Tools {
                                 Tool("Hoàn tác", draft.canUndo) { draft.undo() }
                                 Tool("Làm lại", draft.canRedo) { draft.redo() }
@@ -238,15 +294,24 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                                         )
                                     )
                                     target = g.id
+                                    freePlacement = false
                                 }
                             }
                             Text("Đặt mới vào")
                             Tools {
-                                Tool("Tự do", selected = destination == null) { target = null }
+                                Tool("Bước mới", selected = destination == null && !freePlacement) {
+                                    target = null
+                                    freePlacement = false
+                                }
+                                Tool("Tự do", selected = destination == null && freePlacement) {
+                                    target = null
+                                    freePlacement = true
+                                }
                                 r.steps.forEach { s ->
                                     s.groups.forEachIndexed { i, g ->
                                         Tool("${s.label} · ${i+1}", selected = g == destination) {
                                             target = g.id
+                                            freePlacement = false
                                         }
                                     }
                                 }
@@ -256,7 +321,10 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                                     markers,
                                     key = { _, m -> "${m.action.id}:${m.vertex}" },
                                 ) { i, m ->
-                                    Tool("#${i+1}", selected = m == marker) { selected = m.key }
+                                    Tool("#${i+1}", selected = m == marker) {
+                                        selected = m.key
+                                        placing = false
+                                    }
                                 }
                             }
                             if (marker != null)
@@ -268,8 +336,13 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                                         "Cả tác vụ · nhóm ${marker.step?.groups?.indexOf(marker.group)?.plus(1) ?: "tự do"}"
                                     )
                                     Tools {
-                                        Tool("Chuyển", destination != marker.group) {
-                                            draft.update(r.without(a.id).place(a, destination?.id))
+                                        Tool("Chuyển", destination != marker.group || (destination == null && !freePlacement)) {
+                                            val base = r.without(a.id)
+                                            draft.update(when {
+                                                destination != null -> base.place(a, destination.id)
+                                                freePlacement -> base.place(a, null)
+                                                else -> base.appendPointStep(a)
+                                            })
                                         }
                                         Tool("Sao") {
                                             val copy = a.withId(freshId())

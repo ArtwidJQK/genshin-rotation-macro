@@ -77,3 +77,10 @@ fun Rotation.modify(
             }
     )
 }
+
+/** Quick placement appends a runnable sequential step, including repeated coordinates. */
+fun Rotation.appendPointStep(action: RotationAction): Rotation =
+    copy(steps = steps + RotationStep(
+        label = "Bước ${steps.size + 1}",
+        groups = listOf(ActionGroup(actions = listOf(action))),
+    ))

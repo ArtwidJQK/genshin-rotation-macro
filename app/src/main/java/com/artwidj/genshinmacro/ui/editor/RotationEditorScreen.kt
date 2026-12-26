@@ -49,7 +49,7 @@ private fun <T> Arrange(list: List<T>, index: Int, clone: () -> T, change: (List
 }
 
 @Composable
-private fun Field(label: String, value: Any, numeric: Boolean = false, valid: (String) -> Boolean) {
+internal fun Field(label: String, value: Any, numeric: Boolean = false, valid: (String) -> Boolean) {
     var raw by rememberSaveable { mutableStateOf(value.toString()) }
     var accepted by remember { mutableStateOf(value.toString()) }
     var error by rememberSaveable { mutableStateOf(false) }

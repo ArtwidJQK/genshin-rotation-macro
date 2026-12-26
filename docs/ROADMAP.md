@@ -87,3 +87,7 @@ Game testing, if ever considered, remains subject to third-party game terms and 
 - [ ] F · personalization and automated checks implemented. Physical acceptance pending.
 
 See [contract](PRODUCT_UX_SPEC_v0.4.md), [current evidence](../for-agent/CURRENT_STATUS.md) and [acceptance plan](TEST_PLAN.md).
+
+## v0.4.1 — quick setup usability
+- [x] Direct placement/new rotation from controller, append a runnable step per tap, selectable timing defaults, manual touch mode retaining draft, explicit edit mode for overlaps.
+- [ ] CI and vivo X200s quick setup acceptance; preserve all v0.4 feature and safety regression tests.

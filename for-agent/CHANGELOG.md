@@ -1,3 +1,9 @@
+## 2026-12-27 — v0.4.1 quick setup UX
+- User reported difficult setup, repeated app navigation to enter calibration, and cumbersome step assignment in actual testing.
+- Direct floating controller entry, one TAP/HOLD placement = one runnable step, separate edit mode for overlapping markers, selectable defaults, and manual touch pass-through with draft resume.
+- Added quick placement regression test. Android build and physical device acceptance pending.
+- Existing precise editor, free/group markers, calibration safety, and Stop controls preserved.
+
 ## 2026-12-27 — V0.4-A CI verification
 - Build #47 passed `testDebugUnitTest assembleDebug` on redesign commit `d1aa536d83c426304a7708e0ba731eabbfd645d9`; 26/26 JVM tests passed (including all 10 engine tests). APK artifact `17929822746` uploaded. No physical device verification yet.
 - [Workflow run](https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/51993413810) | [Debug APK ZIP](https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/51993413810/artifacts/17929822746)

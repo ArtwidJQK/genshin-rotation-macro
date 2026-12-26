@@ -1,6 +1,12 @@
-# v0.4.0 (4) · redesign/v0.4-elegant-builder
+# v0.4.1 (5) · redesign/v0.4-elegant-builder
 
 **DEVICE ACCEPTANCE PENDING** on vivo X200s / OriginOS. Use the [one-install plan](../docs/TEST_PLAN.md) only after checking that the Android Build artifact is from the intended commit. Debug keys can differ. Export all rotations outside the app before any uninstall.
+
+## v0.4.1 · quick setup UX
+- Build #48 (v0.4.0, f9577ea) passed 41/41 JVM tests and generated an APK. Physical feedback: playback worked, but creating/editing was cumbersome and placement required revisiting the app.
+- New direct entry from expanded floating controller: Đặt điểm and + Chuỗi. Quick placement adds a runnable sequential step per tap, including repeated positions; TAP/HOLD and post-delay defaults can be chosen.
+- Thao tác tay suspends touch capture, restores the compact controller, and retains the draft. Its pencil resumes placement. Xong commits, Hủy discards; playback is blocked while a placement draft is open. No screen inspection or auto-dispatch added.
+- CI and real-device acceptance of v0.4.1 pending. Focus on the new quick placement and multi-screen editing path, portrait/landscape and safe exit. Main unchanged.
 
 ## Baseline and delivery
 

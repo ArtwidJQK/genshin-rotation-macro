@@ -77,6 +77,9 @@ class OverlayService : Service() {
     private var pauseResumeBtn: TextView? = null
     private var skipBtn: TextView? = null
     private var stopBtn: TextView? = null
+    private var placeBtn: TextView? = null
+    private var newBtn: TextView? = null
+    private var placementDraft: Draft? = null
     private var latestSnapshot: ExecutionSnapshot = ExecutionSnapshot()
 
     private val screenOff =
@@ -94,6 +97,7 @@ class OverlayService : Service() {
     private fun permits(v: com.artwidj.genshinmacro.domain.model.ViewportInfo): Boolean =
         isRunning &&
             owner == null &&
+            placementDraft?.closed != false &&
             overlayView?.isAttachedToWindow == true &&
             Settings.canDrawOverlays(this) &&
             getSystemService(android.os.PowerManager::class.java).isInteractive &&
@@ -189,6 +193,7 @@ class OverlayService : Service() {
     private var owner: LayerOwner? = null
 
     private fun arm(draft: Draft) {
+        placementDraft = draft
         removeOverlay()
         val params =
             WindowManager.LayoutParams(
@@ -207,39 +212,71 @@ class OverlayService : Service() {
                     stopSelf()
                     true
                 }
-                setOnClickListener {
-                    if (draft.closed || draft !== Draft.active || latestSnapshot.phase.isActive) {
-                        stopSelf()
-                        return@setOnClickListener
-                    }
-                    val v =
-                        ViewportHelper.currentViewport(
-                            windowContext,
-                            AppContainer.includeSystemInsets.value,
-                        )
-                    if (!v.isValid() || v.orientation != draft.value.orientation) {
-                        android.widget.Toast.makeText(
-                                context,
-                                "Cần màn hình " + draft.value.orientation.displayName,
-                                android.widget.Toast.LENGTH_LONG,
-                            )
-                            .show()
-                        return@setOnClickListener
-                    }
-                    removeOverlay()
-                    params.width = -1
-                    params.height = -1
-                    params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                    if (Build.VERSION.SDK_INT >= 30) {
-                        params.setFitInsetsTypes(0)
-                        params.layoutInDisplayCutoutMode =
-                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                    }
-                    val layer = LayerOwner().also { owner = it }
-                    attachLayer(layer.view(windowContext, draft) { stopSelf() }, params)
-                }
+                setOnClickListener { openPlacement(draft) }
             }
         attachLayer(prompt, params)
+    }
+
+    private fun toast(message: String) {
+        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    /** Open or resume an explicitly requested draft without leaving the foreground screen. */
+    private fun quickPlacement(createNew: Boolean = false) {
+        if (latestSnapshot.phase.isActive || owner != null) {
+            toast("Dừng chuỗi trước khi đặt điểm.")
+            return
+        }
+        val pending = placementDraft?.takeUnless { it.closed || it !== Draft.active }
+        if (pending != null) {
+            if (createNew) toast("Lưu hoặc hủy nháp đang đặt trước khi tạo chuỗi mới.")
+            openPlacement(pending)
+            return
+        }
+        val repo = AppContainer.rotationRepository
+        val active = if (createNew) null else (
+            repo.rotations.value.firstOrNull { it.id == repo.activeRotationId.value }
+                ?: repo.rotations.value.firstOrNull()
+        )
+        val draft = Draft.open(windowContext, active)
+        placementDraft = draft
+        if (!openPlacement(draft)) {
+            placementDraft = null
+            bindExecutionState(latestSnapshot)
+        }
+    }
+
+    private fun openPlacement(draft: Draft): Boolean {
+        if (draft.closed || draft !== Draft.active || latestSnapshot.phase.isActive ||
+            !Settings.canDrawOverlays(this)) {
+            toast("Không thể đặt điểm lúc này.")
+            return false
+        }
+        val v = ViewportHelper.currentViewport(windowContext, AppContainer.includeSystemInsets.value)
+        if (!v.isValid() || v.orientation != draft.value.orientation) {
+            toast("Cần màn hình " + draft.value.orientation.displayName)
+            return false
+        }
+        // Capture only on explicit user action; removing the layer restores touch pass-through.
+        placementDraft = draft
+        removeOverlay()
+        val params = WindowManager.LayoutParams(
+            -1, -1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            if (Build.VERSION.SDK_INT >= 30) {
+                setFitInsetsTypes(0)
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
+        val layer = LayerOwner().also { owner = it }
+        attachLayer(layer.view(windowContext, draft) {
+            if (draft.closed) placementDraft = null
+            showOverlay(collapsed = true)
+        }, params)
+        return true
     }
 
     private fun attachLayer(view: View, params: WindowManager.LayoutParams) {
@@ -520,6 +557,17 @@ class OverlayService : Service() {
         controls.addView(skip, chipLp(6))
         controls.addView(stop, chipLp(0))
         root.addView(controls)
+        val setup = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        placeBtn = controlChip("Đặt điểm", "Đặt điểm trên màn hình", accent = true) {
+            quickPlacement()
+        }.also { setup.addView(it, chipLp(6)) }
+        newBtn = controlChip("+ Chuỗi", "Tạo chuỗi mới trên màn hình") {
+            quickPlacement(createNew = true)
+        }.also { setup.addView(it, chipLp(0)) }
+        root.addView(setup, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
         attachDrag(root)
         attachDrag(header)
@@ -527,6 +575,10 @@ class OverlayService : Service() {
     }
 
     private fun triggerStartFromOverlay() {
+        if (placementDraft?.closed == false) {
+            quickPlacement()
+            return
+        }
         val repo = AppContainer.rotationRepository
         val activeId = repo.activeRotationId.value
         val rotation =
@@ -558,6 +610,8 @@ class OverlayService : Service() {
     }
 
     private fun bindExecutionState(snapshot: ExecutionSnapshot) {
+        val pending = placementDraft?.takeUnless { it.closed || it !== Draft.active }
+        if (pending == null) placementDraft = null
         val phaseColor =
             when (snapshot.phase) {
                 ExecutionPhase.RUNNING -> Color.rgb(101, 230, 208)
@@ -574,9 +628,10 @@ class OverlayService : Service() {
                 snapshot.phase.displayName.uppercase()
             }
         compactControl?.apply {
-            text = if (snapshot.phase.canPause) "Ⅱ" else "▶"
+            text = if (pending != null) "✎" else if (snapshot.phase.canPause) "Ⅱ" else "▶"
             contentDescription =
                 when {
+                    pending != null -> "Tiếp tục đặt điểm"
                     snapshot.phase.canPause -> "Tạm dừng"
                     snapshot.phase.canResume -> "Tiếp tục"
                     else -> "Chạy chuỗi"
@@ -599,17 +654,25 @@ class OverlayService : Service() {
             }
         compactName?.text =
             if (snapshot.phase.isActive) snapshot.rotationName else activeName ?: "Chưa chọn"
-        if (snapshot.phase == ExecutionPhase.ERROR && isCollapsed)
+        if (pending != null) {
+            compactName?.text = "Nháp · ${pending.value.name}"
+            statusTextView?.text = "${pending.value.steps.size} bước · Tiếp tục đặt"
+        }
+        if (pending == null && snapshot.phase == ExecutionPhase.ERROR && isCollapsed)
             compactName?.text = getString(R.string.view_error)
         detailTextView?.text =
-            when (snapshot.phase) {
+            if (pending != null) "Nháp · ${pending.value.steps.size} bước · Đặt tiếp, Xong hoặc Hủy"
+            else when (snapshot.phase) {
                 ExecutionPhase.IDLE ->
                     if (activeName != null) "Đã chọn: $activeName" else "Chưa chọn chuỗi thao tác."
                 else -> snapshot.statusMessage
             }
 
         // Update button enabled states and opacity.
-        updateChipState(startBtn, snapshot.phase.canStart)
+        placeBtn?.text = if (pending != null) "Đặt tiếp" else "Đặt điểm"
+        updateChipState(placeBtn, !snapshot.phase.isActive)
+        updateChipState(newBtn, !snapshot.phase.isActive && pending == null)
+        updateChipState(startBtn, snapshot.phase.canStart && pending == null)
         pauseResumeBtn?.text = if (snapshot.phase.canResume) "▶" else "❚❚"
         updateChipState(pauseResumeBtn, snapshot.phase.canPause || snapshot.phase.canResume)
         updateChipState(skipBtn, snapshot.phase.canSkip && !snapshot.betweenLoops)
@@ -717,6 +780,7 @@ class OverlayService : Service() {
         compactControl =
             controlChip("▶", "Chạy") {
                     when {
+                        placementDraft?.closed == false -> quickPlacement()
                         latestSnapshot.phase.canStart -> triggerStartFromOverlay()
                         latestSnapshot.phase.canPause ->
                             serviceScope.launch { AppContainer.executionCoordinator.pause() }
@@ -849,6 +913,8 @@ class OverlayService : Service() {
         pauseResumeBtn = null
         skipBtn = null
         stopBtn = null
+        placeBtn = null
+        newBtn = null
         overlayView?.let { view ->
             try {
                 view.animate().cancel()

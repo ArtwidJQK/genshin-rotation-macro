@@ -35,7 +35,7 @@ fun CalibrationScreen(
                 "Quyền hiển thị trên ứng dụng khác cho phép đặt điểm trực tiếp. Chuyển tới màn hình cần dùng rồi nhấn Đặt điểm. Lớp phủ sẽ nhận mọi chạm, không đọc nội dung."
             )
             Text(
-                "Xong lưu cả chuỗi và vùng đo. Hủy bỏ toàn bộ bản nháp. Tắt bảng nổi trong thông báo để thoát khẩn cấp."
+                "Xong lưu cả chuỗi và vùng đo. Thao tác tay thu lớp phủ về bảng nổi, giữ nháp để tiếp tục đặt. Hủy bỏ bản nháp. Tắt bảng nổi trong thông báo để thoát khẩn cấp."
             )
             if (state.phase.isActive) Text("Dừng chuỗi trước khi đặt điểm.")
             Button(onClick = start, enabled = !state.phase.isActive) { Text("Mở nút đặt điểm") }

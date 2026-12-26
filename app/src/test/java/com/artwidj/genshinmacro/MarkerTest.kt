@@ -26,6 +26,19 @@ class MarkerTest {
     }
 
     @Test
+    fun quickPlacementAppendsRunnableStepsIncludingRepeatedPoints() {
+        val point = NormalizedPoint(.25f, .75f)
+        val one = RotationAction.Tap(point = point, delayAfterMs = 300)
+        val two = RotationAction.Hold(point = point, durationMs = 500)
+        val rotation = Rotation(name = "Quick").appendPointStep(one).appendPointStep(two)
+        assertTrue(rotation.validateForExecution().isEmpty())
+        assertEquals(listOf(one, two), rotation.steps.map { it.groups.single().actions.single() })
+        assertEquals(listOf("Bước 1", "Bước 2"), rotation.steps.map { it.label })
+        assertTrue(rotation.free.isEmpty())
+        assertEquals(2, rotation.steps.map { it.id }.distinct().size)
+    }
+
+    @Test
     fun rightAndBottomStayInsideScreen() {
         val v = ViewportInfo(120, 240, ScreenOrientation.PORTRAIT, insetBottomPx = 20)
         assertNull(v.normalize(120f, 220f))

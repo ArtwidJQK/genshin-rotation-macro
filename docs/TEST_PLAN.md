@@ -4,13 +4,19 @@
 
 ## Critical preparation
 
-1. **Install and launch**. Export all rotations and save the JSON outside the app before attempting installation. Sign into GitHub in Chrome, open the candidate run, download its test-batch artifact, extract the ZIP and open app-debug.apk. A different debug certificate may require uninstalling the previous build, which erases local data. Only uninstall after checking the backup. Expect v0.4.0, idle, no unexpected overlay, no automated touches.
+1. **Install and launch**. Export all rotations and save the JSON outside the app before attempting installation. Sign into GitHub in Chrome, open the candidate run, download its test-batch artifact, extract the ZIP and open app-debug.apk. A different debug certificate may require uninstalling the previous build, which erases local data. Only uninstall after checking the backup. Expect v0.4.1, idle, no unexpected overlay, no automated touches.
 2. **Migration**. On a same-key upgrade compare legacy names, labels, orientation, coordinates, HOLD and delay values with the export. Otherwise import the v1 export in the library. Expect one sequential group per old step and v2 re-export. Import twice and try malformed JSON. Expect distinct copies and no changes from rejected input. A fresh import cannot prove in-place upgrade.
 3. **Builder**. Create a portrait rotation. Rename, describe, add steps, duplicate, reorder, edit, remove, save. Duplicate the rotation, select it and delete only the duplicate. Expect original timing and order to survive reopening. Try a 100-step import and scroll to the last step.
 4. **Actions**. Add all six kinds. Set durations, post-delays, endpoints and intermediate points. Duplicate and reorder actions and groups. Expect simultaneous rows to share a start time, sequential rows to advance time, invalid bounds and parallel DELAY or nonzero post-delay to be rejected.
 5. **Draft and history**. Undo, redo, undo then edit. Expect redo to clear. Wait for “Đã lưu nháp”, force-stop, reopen the same rotation (Tạo mới for a new draft). Expect the draft back. Hủy nháp retains the last commit. Xong commits and selects the rotation.
 6. **Activate calibration**. First enable the gesture service manually from Thử cử chỉ after reading its disclosure. From the editor choose Đặt điểm trên màn hình, grant overlay permission if needed and open the placement button. Switch to the in-app test region. Before activation, only the small button accepts overlay touches. Tap Đặt điểm. Expect the bubble hidden and no target counter increment from calibration touches. Hold the activation button to exit before capture, or use Tắt bảng nổi in the notification during capture.
 7. **Markers**. Place free and group points on the test zones. Select overlapping numbers from the list. Drag, edit X/Y, move the sheet, duplicate, move between groups, reorder, undo and redo. Check pixels at center and near safe edges. A path moves as one action. Hủy restores the commit. Repeat and choose Xong. Expect matching profile, stored positions and no remaining interception.
+
+## Quick placement regression (v0.4.1)
+
+- On the controlled Thử cử chỉ screen with overlay running and idle, tap its name to expand. Tap + Chuỗi; expect capture to open directly without using the main app. Tap three points (including twice at the same location); expect three ordered runnable steps, no touch delivered below. Choose Đặt HOLD; set duration and delay defaults via Chi tiết, then add one.
+- Tap Thao tác tay: expect the compact controller and ordinary touch pass-through. Interact manually with the controlled screen, tap pencil to resume, and verify the same four markers remain. Add another step. While draft is pending, old rotation must not start.
+- Switch to Sửa điểm; select or drag a marker and refine timing. Switch back to Đặt TAP to append rather than moving a marker. Xong should commit/select the new rotation and restore ordinary compact playback; Hủy must discard changes and restore the previous committed rotation. Orientation mismatch/permission revocation must never leave capture active.
 
 ## Critical dispatch and stop
 
