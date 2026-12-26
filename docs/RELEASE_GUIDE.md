@@ -2,19 +2,21 @@
 
 Hướng dẫn cài đặt, đóng gói và phát hành dành cho người dùng thao tác trên điện thoại (vivo X200s / Android + Chrome + GitHub).
 
+**Xuất JSON trước khi gỡ bản cũ. Khóa ký debug có thể thay đổi. Gỡ ứng dụng sẽ xóa dữ liệu.**
+
 ## 1. Cách lấy file APK từ GitHub Actions (không cần máy tính)
 
 1. Mở repository trên Chrome: https://github.com/ArtwidJQK/genshin-rotation-macro
 2. Chuyển sang tab **Actions**.
 3. Chọn workflow **Android Build** ở danh sách bên trái.
-4. Bấm **Run workflow** → chọn nhánh `main`:
+4. Bấm **Run workflow** → chọn nhánh `redesign/v0.4-elegant-builder`:
    - `debug`: bản test nhanh (đã ký debug key tự động, cài trực tiếp lên máy).
    - `release_unsigned`: bản kiểm tra đóng gói release (chưa ký keystore, **không thể cài trực tiếp** nếu chưa ký).
 5. Chờ workflow hiện dấu tích xanh (**Success**).
 6. Mở lần chạy vừa xong, kéo xuống mục **Artifacts**, tải file `genshin-rotation-macro-test-batch-run-<số>`.
 7. Giải nén file `.zip` bằng trình quản lý tệp trên vivo X200s, sau đó cài đặt file `.apk` (cho phép cài từ nguồn không xác định nếu Android hỏi).
 
-> Lưu ý: Các commit đẩy lên `main` chỉ chạy kiểm thử JVM và kiểm tra biên dịch Gradle — **không tự tạo file APK tải về**. Chỉ khi chạy thủ công `workflow_dispatch` mới có artifact APK (lưu 30 ngày).
+> Lưu ý: Các commit đẩy lên `main` chỉ chạy kiểm thử JVM và kiểm tra biên dịch Gradle — **không tự tạo file APK tải về**. Push mã nguồn trên nhánh thiết kế và chạy thủ công đều tạo APK (lưu 30 ngày).
 
 ## 2. Chiến lược ký bản Release (không lưu khóa bí mật trong repo)
 
@@ -29,7 +31,7 @@ Không bao giờ commit file `.jks`, mật khẩu, hoặc token vào Git reposit
 
 ## 3. Versioning
 
-- Hiện tại: `versionName = "0.2.0"`, `versionCode = 2` (hoàn thiện source P2–P7, chờ nghiệm thu thực tế trên vivo X200s).
+- Hiện tại: `versionName = "0.4.0"`, `versionCode = 4` (hoàn thiện source P2–P7, chờ nghiệm thu thực tế trên vivo X200s).
 - Tăng `versionCode` (+1) cho mỗi bản cài đè mới; không hạ `versionCode` khi nâng cấp để tránh lỗi `INSTALL_FAILED_VERSION_DOWNGRADE`.
 
 ## 4. Rủi ro & giới hạn cần công bố khi phát hành

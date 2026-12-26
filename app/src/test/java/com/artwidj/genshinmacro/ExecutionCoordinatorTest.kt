@@ -423,4 +423,59 @@ class ExecutionCoordinatorTest {
         advanceUntilIdle()
         assertEquals(2,fake.dispatched.size)
     }
+    @Test fun viewportChangeBlocksNextOperation() = runTest {
+        val fake = FakeGestureDispatcher()
+        var valid = true
+        val runner = DefaultExecutionCoordinator(fake, StandardTestDispatcher(testScheduler), permitted = { valid })
+        runner.start(sampleRotation(),landscapeViewport,matchingCalibration)
+        runCurrent()
+        valid = false
+        advanceUntilIdle()
+        assertEquals(1, fake.dispatched.size)
+        assertEquals(ExecutionErrorCode.CALIBRATION_MISMATCH, runner.state.value.error?.code)
+    }
+
+    @Test fun rejectedDispatchCannotContinueInfiniteLoop() = runTest {
+        val fake = FakeGestureDispatcher().apply {
+            behavior = { _, _ -> GestureResult.Failed(GestureFailureReason.DISPATCH_REJECTED, "rejected") }
+        }
+        val runner = DefaultExecutionCoordinator(fake, StandardTestDispatcher(testScheduler))
+        runner.start(sampleRotation().copy(loop = LoopSettings(LoopMode.INFINITE)),landscapeViewport,matchingCalibration)
+        advanceUntilIdle()
+        assertEquals(1, fake.dispatched.size)
+        assertEquals(ExecutionPhase.ERROR,runner.state.value.phase)
+    }
+
+    @Test fun rejectsStationarySwipeBeforeFirstTap() = runTest {
+        val fake = FakeGestureDispatcher()
+        val runner = DefaultExecutionCoordinator(fake, StandardTestDispatcher(testScheduler))
+        val p = NormalizedPoint(.5f,.5f)
+        val bad = RotationStep(label = "bad",groups = listOf(ActionGroup(actions =
+            listOf(RotationAction.Swipe(path = listOf(p,p),durationMs = 100)))))
+        val base = sampleRotation()
+        assertFalse(runner.start(base.copy(steps = base.steps + bad),landscapeViewport,matchingCalibration))
+        assertTrue(fake.dispatched.isEmpty())
+    }
+
+    @Test fun skipAcrossLoopBoundaryWhilePaused() = runTest {
+        val fake = FakeGestureDispatcher().apply {
+            behavior = { cmd, index ->
+                if (index == 1) kotlinx.coroutines.awaitCancellation()
+                GestureResult.Completed(cmd,50)
+            }
+        }
+        val runner = DefaultExecutionCoordinator(fake, StandardTestDispatcher(testScheduler))
+        val r = sampleRotation(1,0).copy(loop = LoopSettings(count = 2, intervalMs = 200))
+        runner.start(r,landscapeViewport,matchingCalibration)
+        runCurrent()
+        assertTrue(runner.pause())
+        assertTrue(runner.skip())
+        assertTrue(runner.state.value.betweenLoops)
+        assertTrue(runner.resume())
+        advanceUntilIdle()
+        assertEquals(200L,currentTime)
+        assertEquals(1,runner.state.value.skippedSteps)
+        assertEquals(1,runner.state.value.completedSteps)
+        assertEquals("2/2", runner.state.value.loopText)
+    }
 }

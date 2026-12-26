@@ -49,6 +49,13 @@ import kotlin.math.abs
  * - START_NOT_STICKY; never auto-resumes execution on restart.
  */
 class OverlayService : Service() {
+    private val windowContext by lazy {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val screen = getSystemService(android.hardware.display.DisplayManager::class.java)
+                .getDisplay(android.view.Display.DEFAULT_DISPLAY)
+            createDisplayContext(screen).createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+        } else this
+    }
     private lateinit var windowManager: WindowManager
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -82,12 +89,12 @@ class OverlayService : Service() {
         isRunning && owner == null && overlayView?.isAttachedToWindow == true &&
         Settings.canDrawOverlays(this) && getSystemService(android.os.PowerManager::class.java).isInteractive &&
         !getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked &&
-        ViewportHelper.currentViewport(this, AppContainer.includeSystemInsets.value) == v
+        ViewportHelper.currentViewport(windowContext, AppContainer.includeSystemInsets.value) == v
 
     override fun onCreate() {
         super.onCreate()
         AppContainer.ensureInitialized(applicationContext)
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        windowManager = windowContext.getSystemService(WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         instance = this
         registerReceiver(screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
@@ -178,7 +185,7 @@ class OverlayService : Service() {
                     stopSelf()
                     return@setOnClickListener
                 }
-                val v = ViewportHelper.currentViewport(this@OverlayService, AppContainer.includeSystemInsets.value)
+                val v = ViewportHelper.currentViewport(windowContext, AppContainer.includeSystemInsets.value)
                 if (!v.isValid() || v.orientation != draft.value.orientation) {
                     android.widget.Toast.makeText(context, "Cần màn hình " + draft.value.orientation.displayName, 1).show()
                     return@setOnClickListener
@@ -192,7 +199,7 @@ class OverlayService : Service() {
                     params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                 }
                 val layer = LayerOwner().also { owner = it }
-                attachLayer(layer.view(this@OverlayService, draft) { stopSelf() }, params)
+                attachLayer(layer.view(windowContext, draft) { stopSelf() }, params)
             }
         }
         attachLayer(prompt, params)
@@ -469,7 +476,7 @@ class OverlayService : Service() {
             return
         }
         val includeInsets = AppContainer.includeSystemInsets.value
-        val viewport = ViewportHelper.currentViewport(this, includeSystemInsets = includeInsets)
+        val viewport = ViewportHelper.currentViewport(windowContext, includeSystemInsets = includeInsets)
         val profile = AppContainer.calibrationRepository.getProfile(rotation.orientation)
 
         serviceScope.launch {
@@ -695,7 +702,7 @@ class OverlayService : Service() {
     }
 
     private fun updatePosition(x: Int, y: Int) {
-        val metrics = ViewportHelper.currentViewport(this, true)
+        val metrics = ViewportHelper.currentViewport(windowContext, true)
         val view = overlayView ?: return
         currentX = x.coerceIn(metrics.insetLeftPx, (metrics.widthPx - metrics.insetRightPx - view.width).coerceAtLeast(metrics.insetLeftPx))
         currentY = y.coerceIn(metrics.insetTopPx, (metrics.heightPx - metrics.insetBottomPx - view.height).coerceAtLeast(metrics.insetTopPx))
@@ -776,9 +783,11 @@ class OverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        @Volatile
-        var isRunning: Boolean = false
-            private set
+        private val live = kotlinx.coroutines.flow.MutableStateFlow(false)
+        val running: kotlinx.coroutines.flow.StateFlow<Boolean> = live
+        var isRunning: Boolean
+            get() = live.value
+            private set(value) { live.value = value }
 
         private var editing = false
         fun editorVisible(visible: Boolean) {

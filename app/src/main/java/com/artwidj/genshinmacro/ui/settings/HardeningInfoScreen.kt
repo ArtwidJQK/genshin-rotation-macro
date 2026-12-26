@@ -1,6 +1,9 @@
 package com.artwidj.genshinmacro.ui.settings
 
 import android.os.Build
+import androidx.compose.material3.*
+import com.artwidj.genshinmacro.ui.editor.Tool
+import com.artwidj.genshinmacro.ui.editor.Tools
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,8 +40,8 @@ fun HardeningInfoScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             ScreenHeader(
-                title = "Thiết bị & An toàn",
-                subtitle = "P6 Hardening · P7 Release info",
+                title = "Tùy chỉnh",
+                subtitle = "Giao diện và an toàn",
                 onBack = onBack,
                 trailing = {
                     GlassPill(
@@ -49,6 +52,32 @@ fun HardeningInfoScreen(
                 }
             )
 
+            val a = AppPalette.style
+            GlassCard {
+                Text("Giao diện", style = MaterialTheme.typography.titleLarge)
+                Tools {
+                    listOf("Tối","Sáng","Hệ thống").forEachIndexed { i, name ->
+                        Tool(name, selected = a.theme == i) { AppPalette.save(a.copy(theme = i)) }
+                    }
+                }
+                Text("Màu nhấn")
+                Tools {
+                    listOf("Băng","Ngọc","Tử đinh hương").forEachIndexed { i, name ->
+                        Tool(name, selected = a.accent == i) { AppPalette.save(a.copy(accent = i)) }
+                    }
+                }
+                Text("Độ đục · ${a.opacity}%")
+                Slider(a.opacity.toFloat(), { AppPalette.save(a.copy(opacity = it.toInt().coerceIn(84,100))) },
+                    valueRange = 84f..100f, steps = 3)
+                Text("Chuyển động")
+                Tools {
+                    listOf("Giảm","Chuẩn","Mở rộng").forEachIndexed { i, name ->
+                        Tool(name, selected = a.motion == i) { AppPalette.save(a.copy(motion = i)) }
+                    }
+                }
+                Text("Phản hồi rung khi sửa và điều khiển")
+                Switch(a.haptic, { AppPalette.save(a.copy(haptic = it)) })
+            }
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -74,14 +103,14 @@ fun HardeningInfoScreen(
                     )
                     Bullet("SYSTEM_ALERT_WINDOW: Hiển thị bảng điều khiển nổi theo yêu cầu.")
                     Bullet("FOREGROUND_SERVICE_SPECIAL_USE: Giữ bảng nổi không bị tắt đột ngột khi chuyển ứng dụng.")
-                    Bullet("BIND_ACCESSIBILITY_SERVICE (canPerformGestures=true): Chỉ gửi lệnh TAP/HOLD do bạn cấu hình; không đọc cửa sổ hay lắng nghe sự kiện ứng dụng khác.")
+                    Bullet("BIND_ACCESSIBILITY_SERVICE (canPerformGestures=true): Chỉ gửi cử chỉ do bạn cấu hình; không đọc cửa sổ hay lắng nghe sự kiện ứng dụng khác.")
                 }
             }
 
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Hướng dẫn vivo X200s / OriginOS (P6)",
+                        "Hướng dẫn vivo X200s / OriginOS",
                         color = AppPalette.PrimaryText,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium
@@ -90,7 +119,7 @@ fun HardeningInfoScreen(
                     Bullet("Nếu dịch vụ Trợ năng hiện 'Đang bật' nhưng app báo chưa kết nối, hãy tắt rồi bật lại dịch vụ trong Cài đặt Trợ năng.")
                     Bullet("Ứng dụng KHÔNG bao giờ tự chạy lại chuỗi thao tác sau khi tắt màn hình, văng app, hoặc khởi động lại dịch vụ.")
                     Bullet("Dừng khẩn cấp: Bấm nút ■ trên bảng nổi hoặc nút 'Tắt bảng nổi' trên thanh thông báo.")
-                    Bullet("Hiệu ứng nền mờ toàn cửa sổ (FLAG_BLUR_BEHIND) đã được loại bỏ cố định để tránh lỗi mờ nền trên OriginOS.")
+                    Bullet("Hiệu ứng nền mờ toàn cửa sổ đã được loại bỏ cố định để tránh lỗi mờ nền trên OriginOS.")
                 }
             }
 
@@ -114,7 +143,7 @@ fun HardeningInfoScreen(
 
 @Composable
 private fun InfoRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Text(label, color = AppPalette.SecondaryText, fontSize = 13.sp)
         Text(value, color = AppPalette.PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }

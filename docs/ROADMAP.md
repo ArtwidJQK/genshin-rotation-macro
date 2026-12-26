@@ -1,5 +1,7 @@
 # Roadmap
 
+P0–P7 below are historical. The v0.4 section tracks current work.
+
 ## P0 — Bootstrap (**COMPLETE — USER CONFIRMED**)
 - [x] Android project skeleton
 - [x] Compose placeholder home screen
@@ -75,14 +77,13 @@
 Game testing, if ever considered, remains subject to third-party game terms and account risk.
 
 
-## v0.4 — Elegant Rotation Builder redesign (V0.4-A build verified; device acceptance pending)
+## v0.4 · implementation and acceptance
 
-- [x] V0.4-A: v2 domain model, loop settings, sequential/parallel action groups, lossless v1 migration and unit tests (implemented; Build #47 PASS, 26/26 unit tests; device acceptance pending)
-- [ ] V0.4-B: Hybrid Rotation/Step/Action Builder with exact editing, reorder, duplicate, delete, Undo/Redo and draft/commit
-- [ ] V0.4-C: Real-screen calibration overlay, numbered markers, free/step placement, reassignment, drag and exact X/Y editing
-- [ ] V0.4-D: Coordinated multi-stroke gesture compiler, joystick path, fixed/infinite loops and inter-loop delay
-- [ ] V0.4-E: Elegant Liquid Glass design system, restrained palette, consistent motion, adaptive layouts, compact overlay and curated personalization
-- [ ] V0.4-F: Unit/CI regression and physical vivo X200s acceptance
+- [x] A · schema, migration, backups and regression coverage
+- [x] B · hybrid workspace, group and action editing, draft history
+- [x] C · explicit overlay activation, free and assigned paths, numeric editing
+- [x] D · coordinated gesture batches, loops, pause, skip, stop and failure handling
+- [x] E · adaptive appearance, compact controller, navigation and editing motion
+- [ ] F · personalization and automated checks implemented. Physical acceptance pending.
 
-Authoritative product contract: [PRODUCT_UX_SPEC_v0.4.md](PRODUCT_UX_SPEC_v0.4.md). Existing v1 rotations must migrate losslessly. Do not reintroduce window-level blur-behind. The full-screen calibration overlay may capture touches only while the user explicitly enters Calibration; no screen-content inspection is permitted.
-
+See [contract](PRODUCT_UX_SPEC_v0.4.md), [current evidence](../for-agent/CURRENT_STATUS.md) and [acceptance plan](TEST_PLAN.md).

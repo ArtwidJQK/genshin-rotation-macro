@@ -195,3 +195,4 @@
 - V0.4-C Replace simulated picker with explicit foreground marker and path calibration. Device acceptance pending.
 - V0.4-D Compile coordinated strokes and run cancellable operation cursors across loops. Device acceptance pending.
 - V0.4-E Refocus workspace, introduce adaptive glass tokens and compact execution controls. Device acceptance pending.
+- V0.4-F Persist appearance, extend controlled targets, cover lifecycle gates and document acceptance. Device acceptance pending.

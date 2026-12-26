@@ -1,116 +1,29 @@
-# Technical Specification — v0.3
+# Technical specification · v0.4.0 (4)
 
-**Last updated:** 2026-12-24  
-**App version:** `0.2.0` (`versionCode = 2`)
+[Approved product contract](PRODUCT_UX_SPEC_v0.4.md) and [acceptance plan](TEST_PLAN.md). Package com.artwidj.genshinmacro. Kotlin, Compose, min API 26, target and compile API 35. No new runtime dependencies or signing changes.
 
-## Product
+## Authoring and files
 
-Local-first Android application for creating, calibrating, and executing user-authored on-screen TAP/HOLD touch sequences through Android accessibility gesture APIs in **hybrid mode**: automatic step progression with Start, Pause, Resume, Skip, and Stop controls.
+RotationModels.kt defines Rotation → RotationStep → ActionGroup → RotationAction. Limits are 200 steps, 20 groups per step, 20 actions per group, 10 parallel strokes, 100 points per path. An empty rotation can be saved but cannot run. Parallel groups exclude DELAY and per-action waits. Loop count is 1–9999 and interval 0–600000 ms. The estimate excludes framework latency. Sequential actions add their own post-delay, parallel duration is the longest stroke, and only boundaries between loops add intervals.
 
-## Non-goals & Hard Safety Boundaries
+RotationJsonCodec writes schemaVersion 2. The optional free array stores unassigned actions outside the execution list. IDs are scoped by rotation and entity kind. A path vertex belongs to its action and stable vertex slot. Editing appends or removes tail vertices. Moving the whole path keeps the action ID. Numbering follows ordered steps, groups, actions and vertices, then free points. Removing a last action prunes the empty group and, if necessary, step. Duplication creates fresh nested IDs. V1 steps map to one sequential group and one TAP/HOLD with deterministic ID suffixes -g and -a. Dormant TAP hold timing is retained. Unknown types, future versions and duplicate IDs fail decoding. Importing an existing rotation ID creates a copy.
 
-- No game memory/process access.
-- No code injection, hooking, or modification of game files.
-- No screen scraping, OCR, screenshot analysis, or accessibility window-content retrieval.
-- No broad accessibility event subscriptions.
-- No network permission or server-side storage of rotations.
-- No claim of undetectability, publisher permission, or account safety.
-- Never auto-resume execution after crash, process death, screen lock, service restart, or reboot.
+LocalRotationRepository writes filesDir/rotations.json through a synced temporary file and atomic replacement. Before migration or replacing unreadable data it requires a local backup. A leftover temp file never supersedes committed data. The orientation profiles in calibration_profiles.json are separately replaced atomically. Profile and rotation writes are separate transactions. If saving the rotation fails after profile save, the new profile can remain and the draft stays open.
 
-## Architecture
+RotationEditorScreen and CalibrationLayer share Draft. Every accepted change records an immutable snapshot. History retains 64 changes in memory. A serial writer coalesces superseded snapshots in local SharedPreferences keyed by saved rotation ID or the new workspace. Reopen the same editor to restore the last flushed draft after process death. Undo history, transient invalid field text and selection do not survive process death. Back retains drafts. Xong commits and selects. Hủy discards the entire workspace. Numeric errors keep the previous valid value.
 
-Package root: `com.artwidj.genshinmacro`
+## Coordinates and control
 
-- `di/AppContainer.kt` — lightweight manual dependency container (no Hilt/KSP overhead).
-- `GenshinMacroApp.kt` — initializes `AppContainer` without starting any automation.
-- `domain/model/`
-  - `RotationModels.kt` — immutable `Rotation`, `RotationStep`, `ActionType` (`TAP`, `HOLD`), `ScreenOrientation`, `NormalizedPoint`, bounds validation.
-  - `CalibrationModels.kt` — `ViewportInfo`, `CalibrationProfile`, `CalibrationValidator` (tolerance `2px` dimensions / `4px` insets).
-- `domain/engine/`
-  - `GestureDispatcher.kt` — pure-Kotlin contract for `TAP`/`HOLD`, `GestureResult`, `ServiceConnectionState`.
-  - `ExecutionState.kt` — `ExecutionPhase`, `StepSubPhase`, `ExecutionError`, `ExecutionSnapshot`.
-  - `ExecutionCoordinator.kt` — single-loop coroutine-safe state machine (`DefaultExecutionCoordinator`).
-- `domain/storage/`
-  - `RotationJsonCodec.kt` — versioned JSON schema (`v1`) using `org.json` with strict validation and ID-collision remapping on import.
-  - `RotationRepository.kt` — repository contract and `StorageResult`.
-- `data/`
-  - `LocalRotationRepository.kt` — atomic temp-file + `fsync` + rename persistence (`filesDir/rotations.json`), corruption backup (`rotations.corrupt.<ts>.json`).
-  - `LocalCalibrationRepository.kt` — per-orientation calibration profile persistence (`filesDir/calibration_profiles.json`).
-  - `ViewportHelper.kt` — `WindowMetrics` (API 30+) / `DisplayMetrics` (API 26–29) viewport & inset reader.
-- `accessibility/`
-  - `GestureAccessibilityService.kt` — minimal `AccessibilityService` (`canPerformGestures="true"`, `canRetrieveWindowContent="false"`, zero event types, `onAccessibilityEvent` is a no-op).
-  - `AccessibilityGestureDispatcher.kt` — thread-safe bridge with early-callback race guard, timeout guard (`durationMs + 2500ms`), and disconnect propagation.
-- `OverlayService.kt` — P1 foreground overlay service (`specialUse`) hosting draggable panel + `104×48dp` GRM capsule + P3 Start/Pause/Resume/Skip/Stop controls + notification emergency stop.
-- `ui/` — Compose screens sharing the P1 dark-first Liquid Glass visual theme (`ui/theme/Theme.kt`, `ui/components/GlassComponents.kt`):
-  - `dashboard/DashboardScreen.kt`
-  - `gesturetest/GestureTestScreen.kt` (P2 controlled test targets)
-  - `editor/RotationListScreen.kt` & `RotationEditorScreen.kt` (P4)
-  - `calibration/CalibrationScreen.kt` (P5)
-  - `settings/HardeningInfoScreen.kt` (P6/P7)
+The calibration screen explains the permission. OverlayService first attaches a small non-focusable activation button. Explicit activation replaces it with a focusable TYPE_APPLICATION_OVERLAY containing ComposeView and lifecycle owners. Only this window captures the screen. Android system gestures and protected windows can override it. On configuration change capture ends with a recoverable draft. Exit via sheet or notification. The controlled test route can be reached before activating capture.
 
-## P1 Overlay Window Decision (Blur Regression Fix)
+ViewportHelper uses window metrics and optional stable system bar and cutout insets on API 30+, display metrics without optional insets on 26–29. Each normalized axis is (raw − leading inset) / usable extent. Convert back by multiplying by the same extent, adding the origin and clamping the endpoint to the last addressable pixel. Drawing additionally subtracts the overlay origin. The orientation profile allows 2 px dimension and 4 px inset drift on Start. Active playback checks the exact starting viewport, interactive/unlocked screen and attached overlay before operations. A profile belongs to an orientation and is shared across rotations. Recheck points if changing the inset policy.
 
-- **Do NOT reintroduce `FLAG_BLUR_BEHIND` or `setBlurBehindRadius`.** They caused broad background blur across the entire overlay window on OriginOS (vivo X200s).
-- Keep the translucent navy gradient, 1dp specular border, elevation, `FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL | FLAG_LAYOUT_IN_SCREEN`, and `PixelFormat.TRANSLUCENT`.
-- `onConfigurationChanged` re-clamps overlay coordinates within current screen bounds.
-- `onDestroy` cancels active gestures and stops `ExecutionCoordinator` on an independent cleanup scope so execution never continues headless after the overlay disappears.
+Compact Glass is a draggable, non-focusable, non-touch-modal window. Tap the name for expanded controls including skip one step. Editing hides the controller and stops execution. The compact view does not expand on Start. Material depth uses translucent surfaces, light borders and elevation. No window blur or optical refraction. Theme.kt holds dark/light/system settings, three curated accents, opacity 84–100%, motion duration and optional control haptics.
 
-## Hybrid Execution State Machine (P3)
+## Execution and safety
 
-States: `IDLE`, `PREPARING`, `RUNNING`, `PAUSED`, `STOPPING`, `STOPPED`, `COMPLETED`, `ERROR`.
+Compiler.kt produces a validated immutable operation list for each step. TAP lasts 50 ms, HOLD 80–10000 ms, path strokes 10–60000 ms and DELAY 1–60000 ms. SWIPE and DRAG follow the authored polyline. JOYSTICK travels continuously from center to target over the specified duration. There is no separate stationary dwell, state feedback or continuation across groups. Each parallel group uses one GestureDescription starting all strokes at offset zero. Shorter strokes lift independently. The adapter checks platform duration and stroke limits. It never splits a group into independent dispatches.
 
-Transitions:
-- `IDLE / STOPPED / COMPLETED / ERROR -> PREPARING -> RUNNING | ERROR`
-- `RUNNING -> PAUSED -> RUNNING`
-- `RUNNING / PAUSED -> SKIP (single step) -> RUNNING | PAUSED | COMPLETED`
-- `PREPARING / RUNNING / PAUSED -> STOPPING -> STOPPED`
-- `RUNNING -> COMPLETED`
-- `PREPARING / RUNNING -> ERROR` (dispatch failure, calibration mismatch, out-of-bounds coordinate, or service disconnect)
+ExecutionCoordinator uses a mutex, job generation, and loop, step and operation cursors. Android scheduling is on Main.immediate with suspending waits. Start validates the full plan before dispatch. Pause retries only the interrupted gesture (including its parallel peers) on explicit Resume. An interrupted wait is consumed. Skip discards the rest of one step, disabled during a loop interval. A zero interval yields for 1 ms. Stop invalidates the generation, cancels and joins pending work. The bridge serializes requests and waits for a detached stroke callback or bounded timeout before a subsequent request. An accepted stroke can finish after Stop. Dispatch completion does not guarantee target interpretation. Disconnect, screen off, overlay teardown and configuration changes never auto-resume. The service uses START_NOT_STICKY.
 
-Rules:
-- Single execution loop enforced by `Mutex` + monotonic `activeRunId` + single `Job`.
-- Pause during `DISPATCHING_GESTURE`: invalidates current run, calls `cancelActive()`, and **Resume retries the interrupted step**.
-- Pause during `WAITING_DELAY`: cancels remaining delay and **Resume advances cleanly to the next step** (or completes if final step).
-- Skip advances strictly one step and ignores rapid double-skip for the same step generation.
-- `STOP` cancels pending delays and gestures and joins the active loop before settling to `STOPPED`.
-- Service disconnection immediately transitions active execution to `ERROR (SERVICE_DISCONNECTED)` without auto-resume on reconnection.
-
-## Coordinate Normalization & Calibration (P5)
-
-- `usableWidthPx = widthPx - insetLeftPx - insetRightPx`
-- `usableHeightPx = heightPx - insetTopPx - insetBottomPx`
-- `xNormalized = (rawX - insetLeftPx) / usableWidthPx`
-- `yNormalized = (rawY - insetTopPx) / usableHeightPx`
-- Out-of-bounds coordinates return `null` and block execution.
-- User controls `includeSystemInsets` (persisted in `SharedPreferences` so `CalibrationScreen` and `OverlayService` always compute matching viewports).
-- Any missing profile, orientation mismatch, dimension drift `> 2px`, or inset drift `> 4px` blocks execution from the overlay.
-
-## Permissions Inventory
-
-| Permission | Reason |
-|---|---|
-| `SYSTEM_ALERT_WINDOW` | User-requested draggable floating control overlay |
-| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keep user-requested overlay panel alive across apps (API 34+) |
-| `BIND_ACCESSIBILITY_SERVICE` | System-only binding for gesture-only `GestureAccessibilityService` (`canPerformGestures=true`) |
-
-Zero `INTERNET`, storage, camera, microphone, or location permissions are declared. `android:allowBackup="false"`.
-
-## Known Platform Limitations
-
-1. Android's `AccessibilityService.dispatchGesture` provides no safe per-gesture abort handle once submitted without risking injecting a cancelling synthetic touch. `cancelActive()` immediately detaches callbacks and blocks all subsequent steps without emitting fake touches.
-2. Gesture delivery completion only confirms Android dispatched the stroke; it does not guarantee a third-party app interprets it as expected.
-3. On OriginOS (vivo X200s), aggressive background restrictions or accessibility service unbinding may require toggling the service off/on in Android Settings or relaxing battery optimization.
-4. `FOREGROUND_SERVICE_SPECIAL_USE` requires separate Google Play policy review if ever distributed via Play Store.
-
-
-## v0.4 product and UX direction
-
-The user-approved product contract is [PRODUCT_UX_SPEC_v0.4.md](PRODUCT_UX_SPEC_v0.4.md). It defines the Hybrid Rotation/Step/Action Builder, real-screen calibration overlay, stable numbered markers, sequential/parallel action groups, joystick path, fixed/infinite loops, compact floating controller, and Elegant Liquid Glass visual/motion system.
-
-The current v1 data model is single-action-per-step and must be migrated losslessly to a versioned v2 schema. The current calibration pad is simulated and must be replaced as the primary picker by an explicit full-screen touch-capture overlay. Calibration must not inspect the target app's content. Parallel actions must be represented as coordinated multi-stroke gesture groups where supported; separate dispatch calls must not be presented as simultaneous.
-
-Implementation is planned in reviewable phases V0.4-A through V0.4-F. Product scope is approved, but implementation and device acceptance are not yet verified. Preserve the minimal gesture-only AccessibilityService boundary and never reintroduce window-level blur-behind.
-
-### Schema v2 (V0.4-A)
-
-`Rotation(loop) -> RotationStep -> ActionGroup(mode) -> RotationAction`. `delayAfterMs` is per action and must be 0 in parallel groups. Limits: 20 groups per step, 20 actions per group, 10 per parallel group. v1 IDs migrate as `<stepId>-g` / `<stepId>-a`. A migrated TAP preserves its dormant `holdDurationMs` for lossless round-trip and future editing; it has no effect on TAP execution. The runner only executes single TAP/HOLD steps without looping until V0.4-D.
+SYSTEM_ALERT_WINDOW and FOREGROUND_SERVICE with FOREGROUND_SERVICE_SPECIAL_USE support user-requested overlays. The accessibility service requires BIND_ACCESSIBILITY_SERVICE, allows gesture dispatch, has zero event subscriptions and cannot retrieve window contents. The merged application also has an AndroidX signature-only receiver permission. No network, recording, content reading, process inspection, telemetry, game modification or automatic profile discovery. Backups disabled. Clipboard export is explicit. Automation can violate publisher terms and risk account enforcement.

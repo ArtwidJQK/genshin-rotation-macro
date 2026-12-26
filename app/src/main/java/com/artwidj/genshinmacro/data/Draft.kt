@@ -72,5 +72,13 @@ class Draft(context: Context, original: Rotation?) {
     companion object {
         private val writer = Executors.newSingleThreadExecutor()
         var active: Draft? = null
+            private set
+
+        fun open(context: Context, original: Rotation?): Draft {
+            val existing = active
+            if (existing != null && !existing.closed && existing.key == (original?.let { "saved-" + it.id } ?: "new")
+                && (original == null || existing.base == original)) return existing
+            return Draft(context, original).also { active = it }
+        }
     }
 }

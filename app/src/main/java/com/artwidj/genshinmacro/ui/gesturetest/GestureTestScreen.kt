@@ -1,6 +1,11 @@
 package com.artwidj.genshinmacro.ui.gesturetest
 
 import android.os.SystemClock
+import androidx.compose.runtime.collectAsState
+import com.artwidj.genshinmacro.di.AppContainer
+import com.artwidj.genshinmacro.domain.engine.Stroke
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -82,14 +87,28 @@ fun GestureTestScreen(
         if (logs.size > 16) logs.removeAt(logs.lastIndex)
     }
 
-    fun toScreenPoint(windowCenter: Offset?): ScreenPoint? {
-        val c = windowCenter ?: return null
-        val origin = IntArray(2)
-        hostView.getLocationOnScreen(origin)
-        val x = (origin[0] + c.x).coerceAtLeast(0f)
-        val y = (origin[1] + c.y).coerceAtLeast(0f)
-        return ScreenPoint(x, y)
+    val execution by AppContainer.executionCoordinator.state.collectAsState()
+    var pending by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val available = connectionState.connected && !dispatchBusy && !execution.phase.isActive
+
+    fun test(kind: String, command: () -> GestureCommand?) {
+        if (!available || dispatchBusy) return
+        dispatchBusy = true
+        pending = scope.launch {
+            try {
+                delay(180)
+                val next = command()
+                if (next == null || !hostView.hasWindowFocus() ||
+                    AppContainer.executionCoordinator.state.value.phase.isActive) {
+                    addLog("Hãy giữ cả hai đích trong vùng hiển thị và dừng chuỗi.")
+                } else addLog(formatResult(kind, gestureDispatcher.dispatch(next)))
+            } finally {
+                dispatchBusy = false
+            }
+        }
     }
+
+    fun Offset.screen() = ScreenPoint(x, y)
 
     AmbientBackground(glowAlpha = if (connectionState.connected) 0.17f else 0.08f) {
         Column(
@@ -180,7 +199,10 @@ fun GestureTestScreen(
                                     RoundedCornerShape(20.dp)
                                 )
                                 .onGloballyPositioned { coords ->
-                                    tapTargetCenter = coords.boundsInWindow().center
+                                    val visible = coords.boundsInWindow()
+                                    tapTargetCenter = if (visible.width >= coords.size.width - 1 &&
+                                        visible.height >= coords.size.height - 1)
+                                        visible.center + coords.positionOnScreen() - coords.positionInWindow() else null
                                 }
                                 .pointerInput(Unit) {
                                     awaitEachGesture {
@@ -218,7 +240,10 @@ fun GestureTestScreen(
                                     RoundedCornerShape(20.dp)
                                 )
                                 .onGloballyPositioned { coords ->
-                                    holdTargetCenter = coords.boundsInWindow().center
+                                    val visible = coords.boundsInWindow()
+                                    holdTargetCenter = if (visible.width >= coords.size.width - 1 &&
+                                        visible.height >= coords.size.height - 1)
+                                        visible.center + coords.positionOnScreen() - coords.positionInWindow() else null
                                 }
                                 .pointerInput(Unit) {
                                     awaitEachGesture {
@@ -252,60 +277,32 @@ fun GestureTestScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         GlassPrimaryButton(
-                            text = "Thử TAP",
-                            enabled = connectionState.connected && !dispatchBusy,
-                            highlighted = connectionState.connected,
-                            onClick = {
-                                val target = toScreenPoint(tapTargetCenter)
-                                if (target == null) {
-                                    addLog("LỖI: Chưa xác định được tọa độ đích TAP.")
-                                    return@GlassPrimaryButton
-                                }
-                                scope.launch {
-                                    dispatchBusy = true
-                                    addLog("Gửi TAP tới (${target.x.toInt()}, ${target.y.toInt()}) sau 250 ms...")
-                                    delay(250L)
-                                    val result = gestureDispatcher.dispatch(GestureCommand.Tap(target))
-                                    addLog(formatResult("TAP", result))
-                                    dispatchBusy = false
-                                }
-                            },
+                            text = "Thử TAP", enabled = available, highlighted = true,
+                            onClick = { test("TAP") { tapTargetCenter?.let { GestureCommand.Tap(it.screen()) } } },
                             modifier = Modifier.weight(1f)
                         )
                         GlassPrimaryButton(
-                            text = "Thử HOLD",
-                            enabled = connectionState.connected && !dispatchBusy,
-                            highlighted = connectionState.connected,
-                            onClick = {
-                                val target = toScreenPoint(holdTargetCenter)
-                                if (target == null) {
-                                    addLog("LỖI: Chưa xác định được tọa độ đích HOLD.")
-                                    return@GlassPrimaryButton
-                                }
-                                scope.launch {
-                                    dispatchBusy = true
-                                    addLog("Gửi HOLD 800 ms tới (${target.x.toInt()}, ${target.y.toInt()}) sau 250 ms...")
-                                    delay(250L)
-                                    val result = gestureDispatcher.dispatch(
-                                        GestureCommand.Hold(point = target, durationMs = 800L)
-                                    )
-                                    addLog(formatResult("HOLD", result))
-                                    dispatchBusy = false
-                                }
-                            },
+                            text = "Thử HOLD", enabled = available, highlighted = true,
+                            onClick = { test("HOLD") { holdTargetCenter?.let { GestureCommand.Hold(it.screen(),800) } } },
                             modifier = Modifier.weight(1f)
                         )
                     }
-
+                    GlassPrimaryButton("Thử đồng thời · TAP + HOLD", {
+                        test("TAP + HOLD") {
+                            val tap = tapTargetCenter ?: return@test null
+                            val hold = holdTargetCenter ?: return@test null
+                            GestureCommand.Batch(listOf(Stroke(listOf(tap.screen()),50), Stroke(listOf(hold.screen()),800)))
+                        }
+                    }, Modifier.fillMaxWidth(), enabled = available)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         GlassPrimaryButton(
-                            text = "Hủy thao tác",
+                            text = "Hủy thử", enabled = dispatchBusy,
                             danger = true,
                             onClick = {
-                                gestureDispatcher.cancelActive()
+                                pending?.cancel()
                                 addLog("Đã gửi yêu cầu hủy thao tác chờ.")
                             },
                             modifier = Modifier.weight(1f)
@@ -323,7 +320,7 @@ fun GestureTestScreen(
                     }
 
                     Text(
-                        "Giới hạn API Android: Lệnh dispatchGesture đơn lẻ đã gửi sang hệ thống không có API hủy giữa chừng an toàn tuyệt đối (không tạo chạm giả). Nút Hủy sẽ chặn ngay mọi bước tiếp theo.",
+                        "Giới hạn API Android: Lệnh dispatchGesture đơn lẻ đã gửi sang hệ thống không có API hủy giữa chừng an toàn tuyệt đối (không tạo chạm giả). Hủy thử chỉ ngừng chờ phản hồi.",
                         color = AppPalette.SecondaryText.copy(alpha = 0.8f),
                         fontSize = 11.sp,
                         lineHeight = 16.sp

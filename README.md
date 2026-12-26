@@ -1,21 +1,10 @@
 # Genshin Rotation Macro
 
-Local-first Android application (Kotlin + Jetpack Compose) for authoring, calibrating, and executing user-configured on-screen TAP/HOLD touch sequences through a floating overlay and a minimal gesture-only `AccessibilityService`.
+Android rotation editor and floating gesture controller for user-authored local sequences. **v0.4.0 (4) · DEVICE ACCEPTANCE PENDING** on vivo X200s. This branch is for debug testing only.
 
-## Current status
+Open **Thư viện chuỗi** to create or edit steps, groups and paths. Use **Hiệu chỉnh** to arm real-screen placement. Switch to **Thử cử chỉ** before activating the overlay. Use Xong to save and Hủy to discard. The floating control starts compact. Tap its name for step skip and expanded controls. Stop prevents further commands. Android can finish a current stroke.
 
-**App version:** `0.2.0` (`versionCode = 2`)
-
-- **P0 — Bootstrap:** COMPLETE (USER CONFIRMED on vivo X200s)
-- **P1 — App Shell & Floating Overlay:** COMPLETE (USER CONFIRMED on vivo X200s)
-- **P2 — Gesture Test Harness:** SOURCE IMPLEMENTED / BUILD VERIFIED (device test pending)
-- **P3 — Hybrid Execution Engine:** SOURCE IMPLEMENTED / UNIT TESTED (10/10) / BUILD VERIFIED (device test pending)
-- **P4 — Rotation Editor & Local Storage:** SOURCE IMPLEMENTED / UNIT TESTED (5/5) / BUILD VERIFIED (device test pending)
-- **P5 — Coordinate Calibration:** SOURCE IMPLEMENTED / UNIT TESTED (3/3) / BUILD VERIFIED (device test pending)
-- **P6 — vivo X200s Device Hardening:** SOURCE HARDENED (in-app checklist, lifecycle cleanup, orientation clamping) — physical device test matrix pending
-- **P7 — Release Readiness:** SOURCE CONFIGURED (versioning, ProGuard rules, env-var signing config, optional unsigned release build, [release guide](docs/RELEASE_GUIDE.md)) — final release approval pending
-
-**v0.4 (in progress):** V0.4-A data model and migration implemented; CI and device verification pending.
+[One-install checklist](docs/TEST_PLAN.md) · [Engineering handoff](for-agent/CURRENT_STATUS.md). Export all saved rotations before replacing any debug build. Signing keys can differ.
 
 ## Hard safety & privacy boundaries
 
@@ -29,7 +18,7 @@ Local-first Android application (Kotlin + Jetpack Compose) for authoring, calibr
 ## Build & Download APK
 
 - Pushes affecting Android source/build/workflow files run `gradle testDebugUnitTest assembleDebug` on GitHub Actions (docs-only pushes do not trigger CI).
-- Manual `workflow_dispatch` builds and uploads a downloadable APK artifact (30-day retention).
+- Redesign code pushes and manual `workflow_dispatch` builds and uploads a downloadable APK artifact (30-day retention).
 - See [docs/RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) for mobile-friendly installation and signing instructions.
 
 ## Risk notice
@@ -41,7 +30,7 @@ Using automation with third-party games may violate their terms or trigger accou
 - [for-agent/README.md](for-agent/README.md) — handoff protocol
 - [for-agent/CURRENT_STATUS.md](for-agent/CURRENT_STATUS.md) — authoritative current state
 - [for-agent/CHANGELOG.md](for-agent/CHANGELOG.md) — project history
-- [docs/TECHNICAL_SPEC.md](docs/TECHNICAL_SPEC.md) — architecture & v0.3 spec
+- [docs/TECHNICAL_SPEC.md](docs/TECHNICAL_SPEC.md) — architecture & v0.4 spec
 - [docs/ROADMAP.md](docs/ROADMAP.md) — milestone status
 - [docs/TEST_PLAN.md](docs/TEST_PLAN.md) — unit test & vivo X200s acceptance plan
 - [docs/RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) — installation, signing & release guide

@@ -45,7 +45,6 @@ private sealed interface AppRoute {
 class MainActivity : ComponentActivity() {
     private var resumed by mutableStateOf(false)
     private var overlayPermissionGranted by mutableStateOf(false)
-    private var overlayRunning by mutableStateOf(false)
     private var accessibilityEnabledInSettings by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,6 +53,7 @@ class MainActivity : ComponentActivity() {
         refreshPlatformStates()
 
         setContent {
+            val overlayRunning by OverlayService.running.collectAsState()
             val connectionState by AppContainer.gestureDispatcher.connectionState.collectAsState()
             val rotations by AppContainer.rotationRepository.rotations.collectAsState()
             val activeRotationId by AppContainer.rotationRepository.activeRotationId.collectAsState()
@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
 
                         is AppRoute.RotationEditor -> {
                             val draft = remember(current.rotation?.id) {
-                                Draft(this, current.rotation).also { Draft.active = it }
+                                Draft.open(this, current.rotation)
                             }
                             RotationEditorScreen(draft, {
                                 route = AppRoute.Calibration(true)
@@ -149,9 +149,9 @@ class MainActivity : ComponentActivity() {
                         is AppRoute.Calibration -> {
                             val draft = remember {
                                 if (current.returnToEditor) requireNotNull(Draft.active)
-                                else Draft(this, activeRotation).also { Draft.active = it }
+                                else Draft.open(this, activeRotation)
                             }
-                            CalibrationScreen(currentViewport, draft, {
+                            CalibrationScreen(currentViewport, draft, { route = AppRoute.GestureTest }, {
                                 if (!Settings.canDrawOverlays(this)) openOverlaySettings()
                                 else runCatching {
                                     startForegroundService(Intent(this, OverlayService::class.java)
@@ -186,7 +186,6 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshPlatformStates() {
         overlayPermissionGranted = Settings.canDrawOverlays(this)
-        overlayRunning = OverlayService.isRunning
         accessibilityEnabledInSettings = GestureAccessibilityService.isEnabledInSettings(this)
     }
 
@@ -204,9 +203,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toggleOverlay() {
-        if (overlayRunning || OverlayService.isRunning) {
+        if (OverlayService.isRunning) {
             stopService(Intent(this, OverlayService::class.java))
-            overlayRunning = false
             return
         }
 
@@ -218,9 +216,8 @@ class MainActivity : ComponentActivity() {
 
         try {
             startForegroundService(Intent(this, OverlayService::class.java))
-            overlayRunning = true
         } catch (_: Exception) {
-            overlayRunning = OverlayService.isRunning
+            android.widget.Toast.makeText(this, "Không thể bật bảng nổi", 1).show()
         }
     }
 }

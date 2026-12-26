@@ -13,7 +13,7 @@ import com.artwidj.genshinmacro.domain.model.*
 import com.artwidj.genshinmacro.ui.components.*
 
 @Composable
-fun CalibrationScreen(v: ViewportInfo, draft: Draft, start: () -> Unit, back: () -> Unit) {
+fun CalibrationScreen(v: ViewportInfo, draft: Draft, test: () -> Unit, start: () -> Unit, back: () -> Unit) {
     val profiles by AppContainer.calibrationRepository.profiles.collectAsState()
     val insets by AppContainer.includeSystemInsets.collectAsState()
     val state by AppContainer.executionCoordinator.state.collectAsState()
@@ -27,6 +27,7 @@ fun CalibrationScreen(v: ViewportInfo, draft: Draft, start: () -> Unit, back: ()
             Text("Xong lưu cả chuỗi và vùng đo. Hủy bỏ toàn bộ bản nháp. Tắt bảng nổi trong thông báo để thoát khẩn cấp.")
             if (state.phase.isActive) Text("Dừng chuỗi trước khi đặt điểm.")
             Button(onClick = start, enabled = !state.phase.isActive) { Text("Mở nút đặt điểm") }
+            OutlinedButton(test) { Text("Chuyển đến vùng thử cử chỉ") }
             GlassCard {
                 Text("${v.orientation.displayName}   ·   ${v.widthPx} × ${v.heightPx} px")
                 Text("Lề L/T/R/B   ${v.insetLeftPx} / ${v.insetTopPx} / ${v.insetRightPx} / ${v.insetBottomPx} px")

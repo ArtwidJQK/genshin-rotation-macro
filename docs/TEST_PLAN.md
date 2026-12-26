@@ -1,78 +1,36 @@
-# Device & Automated Test Plan
+# v0.4 acceptance · vivo X200s / OriginOS
 
-## 1. Automated JVM unit tests (**VERIFIED — 18/18 PASSED**)
+**DEVICE ACCEPTANCE PENDING**. Use one debug build. Record SHA, Android and OriginOS versions, font and display scale, orientation, actual result and reproduction steps. Stop at any unexpected dispatch or data loss. Disable the gesture service through Android Settings if controls become unavailable. Start on the controlled **Thử cử chỉ** screen. Keep all test coordinates inside its targets. No third-party app is needed.
 
-Verified in GitHub Actions Build #45 (`51621111527`) and Build #46 (`51621156929`) on commit `5fb691e`:
+## Critical preparation
 
-- `CalibrationModelsTest` (3/3 PASSED):
-  - `normalize and denormalize round trip respects insets`
-  - `out of bounds raw coordinates return null`
-  - `validator detects missing orientation dimension and inset mismatch`
-- `RotationStorageTest` (5/5 PASSED):
-  - `json round trip preserves rotations and steps`
-  - `rejects invalid json schema and out of bounds coordinates`
-  - `local repository persists CRUD and rejects corrupt import safely`
-  - `corrupted disk file is backed up with warning instead of crashing`
-  - `import remaps duplicate ids without overwriting existing rotation`
-- `ExecutionCoordinatorTest` (10/10 PASSED):
-  - `completes all steps sequentially`
-  - `prevents duplicate execution loops on concurrent start`
-  - `pause during in-flight gesture cancels and resume retries same step`
-  - `pause during post-step delay advances to next step on resume`
-  - `skip while paused advances strictly one step`
-  - `rapid double skip while running does not double skip`
-  - `stop cancels pending execution and allows clean restart`
-  - `service disconnect transitions active run to error without auto resume`
-  - `blocks start when calibration mismatches`
-  - `blocks start when service disconnected`
+1. **Install and launch**. Export all rotations and save the JSON outside the app before attempting installation. Sign into GitHub in Chrome, open the candidate run, download its test-batch artifact, extract the ZIP and open app-debug.apk. A different debug certificate may require uninstalling the previous build, which erases local data. Only uninstall after checking the backup. Expect v0.4.0, idle, no unexpected overlay, no automated touches.
+2. **Migration**. On a same-key upgrade compare legacy names, labels, orientation, coordinates, HOLD and delay values with the export. Otherwise import the v1 export in the library. Expect one sequential group per old step and v2 re-export. Import twice and try malformed JSON. Expect distinct copies and no changes from rejected input. A fresh import cannot prove in-place upgrade.
+3. **Builder**. Create a portrait rotation. Rename, describe, add steps, duplicate, reorder, edit, remove, save. Duplicate the rotation, select it and delete only the duplicate. Expect original timing and order to survive reopening. Try a 100-step import and scroll to the last step.
+4. **Actions**. Add all six kinds. Set durations, post-delays, endpoints and intermediate points. Duplicate and reorder actions and groups. Expect simultaneous rows to share a start time, sequential rows to advance time, invalid bounds and parallel DELAY or nonzero post-delay to be rejected.
+5. **Draft and history**. Undo, redo, undo then edit. Expect redo to clear. Wait for “Đã lưu nháp”, force-stop, reopen the same rotation (Tạo mới for a new draft). Expect the draft back. Hủy nháp retains the last commit. Xong commits and selects the rotation.
+6. **Activate calibration**. First enable the gesture service manually from Thử cử chỉ after reading its disclosure. From the editor choose Đặt điểm trên màn hình, grant overlay permission if needed and open the placement button. Switch to the in-app test region. Before activation, only the small button accepts overlay touches. Tap Đặt điểm. Expect the bubble hidden and no target counter increment from calibration touches. Hold the activation button to exit before capture, or use Tắt bảng nổi in the notification during capture.
+7. **Markers**. Place free and group points on the test zones. Select overlapping numbers from the list. Drag, edit X/Y, move the sheet, duplicate, move between groups, reorder, undo and redo. Check pixels at center and near safe edges. A path moves as one action. Hủy restores the commit. Repeat and choose Xong. Expect matching profile, stored positions and no remaining interception.
 
-## 2. P1 — vivo X200s acceptance (**USER-REPORTED PASS — CLOSED**)
+## Critical dispatch and stop
 
-- [x] App launches without crashing.
-- [x] Show/hide floating panel.
-- [x] Drag expanded panel and minimized GRM capsule.
-- [x] Minimize and tap capsule to restore.
-- [x] Close button and notification Stop both stop the overlay service.
-- [x] Touch outside overlay bounds passes through to underlying app.
-- [x] Blur-removal build no longer causes broad background blur.
-- [x] Overlay permission revocation and recovery.
-- [x] Portrait/landscape orientation flow and return to portrait.
+8. **Controlled target**. On Thử cử chỉ keep both targets fully visible. Try TAP then HOLD. Expect one tap and one hold near 800 ms and matching callback logs. Do not continue on offset. Move the controller clear of these targets. Check Stop and the notification before loops. Android may finish an already submitted gesture.
+9. **Sequential and parallel**. Try Thử đồng thời. Expect both zones to react in one gesture. Create a saved test rotation with the calibrated targets, a sequential pair separated by 500 ms, a parallel pair, then a delay. Reopen the same test screen at the same scroll position. Start from the floating panel. Expect separate then overlapping contacts and no extra actions.
+10. **Paths**. Keep short SWIPE, DRAG and JOYSTICK paths inside the test zone. Inspect movement using Android developer pointer location if available. Expect continuous travel in the configured direction for the chosen stroke duration. Try diagonal preset and custom target. Android completion alone does not prove target behavior.
+11. **Loops**. Run twice with 1000 ms between passes. Expect 1/2, 2/2 and no trailing interval. Then run infinite with a long interval and stop after two passes. Expect n/∞, no restart and no new dispatch after Stop.
+12. **Transport**. Pause in a post-delay, resume, then pause during a long stroke. Expect the interrupted wait consumed and an interrupted gesture retried on explicit resume. Expand manually and skip one step while paused and running. Expect one step skipped, no earlier group replay. Stop during an interval, then explicitly restart at 1/1 or 1/N.
+13. **Emergency stop**. Test ■, Dừng chuỗi and Tắt bảng nổi separately during a slow infinite test. Expect no later groups. The last action also removes the overlay. Verify notification availability in OriginOS before relying on that path.
+14. **Compact controller**. Start compact, drag its name, expand by tapping it, minimize and restore. Expect short name, status, progress, Pause/Resume and Stop without auto-expansion. Touch outside passes through. Enter editing and expect playback stopped and the controller hidden.
 
-## 3. P2–P6 — vivo X200s device test checklist (**NOT VERIFIED — APK Build #46 ready**)
+## Lifecycle and design
 
-Install artifact **`genshin-rotation-macro-test-batch-run-46`** (`v0.2.0`) and verify in order:
+15. **Rotation**. Rotate during calibration and playback. Expect capture to close with draft retained and playback to stop. A mismatched profile blocks Start. Repeat calibration in landscape with cutout on each side. Check clamping and inset toggle on Android 11+.
+16. **Permission**. Revoke overlay access while armed and while running. Expect safe teardown, no automatic restart on restoration. Revoke accessibility mid-run. Expect error and no restart on reconnection.
+17. **Background**. Switch apps only while idle or waiting in a long delay, lock and unlock, force-stop, and check battery restrictions. Expect no autonomous restart. Run a longer test confined to the controlled screen and watch for thermal issues or missed stops.
+18. **Appearance**. Cycle light, dark and system, three accents, opacity endpoints, motion intensities and haptics. Reopen app and overlay. Expect persistence, readable text and system vibration preferences honored.
+19. **Usability**. Try larger fonts, TalkBack, keyboard, dense points and both orientations. Expect reachable actions, readable hierarchy, visible focus and no animation delay on Stop. Verify no broad blur over underlying video with playback idle.
+20. **Regression**. Export, reimport, compare group order, free markers and loop values. Close the overlay, disable the service, relaunch. Expect no overlay or playback. Report any missing notification, blocked capture, clipping or offset with step number.
 
-### Regression (P1)
-- [ ] Dashboard keeps dark Liquid Glass look; no broad background blur behind overlay.
-- [ ] Drag, minimize/restore GRM capsule, Close, notification `Tắt bảng nổi`, and touch pass-through still work.
+## Automation
 
-### P2 — Controlled Gesture Harness (test in-app ONLY, NOT in Genshin)
-- [ ] Open **Thử cử chỉ (P2)**; read disclosure; tap **Bật dịch vụ Trợ năng** and enable manually in Android Settings.
-- [ ] Return to app: status badge changes to **KẾT NỐI**.
-- [ ] Tap **Thử TAP**: target counter increments by 1 and log shows `TAP OK (... ms)`.
-- [ ] Tap **Thử HOLD**: target duration reads ~800 ms, counter increments, log shows `HOLD OK (... ms)`.
-- [ ] Turn off AccessibilityService in Settings while returning to app: status updates to disconnected cleanly.
-- [ ] Re-enable AccessibilityService: recovers cleanly without auto-running anything.
-
-### P4 — Rotation Editor & Local Storage
-- [ ] Create a new rotation with 3 steps (2 TAP, 1 HOLD) and save.
-- [ ] Reorder steps (`↑` / `↓`), edit a step, duplicate rotation, and delete the duplicate.
-- [ ] Force-close app from Recents and reopen: saved rotation persists.
-- [ ] Export JSON → copy → Import JSON: imported copy gets new ID without overwriting original.
-- [ ] Import invalid text (e.g. `abc`): rejected with error message; existing rotations untouched.
-
-### P5 — Coordinate Calibration
-- [ ] Open **Hiệu chỉnh tọa độ**: dimensions, orientation, and insets match vivo X200s.
-- [ ] Toggle **Trừ tai thỏ & thanh hệ thống** and confirm values update.
-- [ ] Save calibration profile for current orientation; badge shows **KHỚP**.
-- [ ] Rotate phone: mismatch warning appears; starting from overlay in wrong orientation is blocked.
-- [ ] Tap preview pad → verify normalized `(x, y)` and pixel preview → send point to step editor.
-
-### P3 & P6 — Execution Engine & OriginOS Hardening
-- [ ] From overlay panel, tap `▶` (Start) with a test rotation pointing at harmless empty space / test screen.
-- [ ] Verify `❚❚` (Pause), `▶` (Resume), `⏭` (Skip advances 1 step), and `■` (Stop halts immediately).
-- [ ] Verify notification action **`Dừng chuỗi`** halts execution while keeping panel open.
-- [ ] Turn screen off during execution (or lock phone) and unlock: confirm execution does NOT auto-resume unexpectedly.
-- [ ] Disable AccessibilityService mid-run: overlay moves to **Lỗi** state safely and stops without looping.
-- [ ] Test switching apps and OriginOS battery restriction behavior; note any background kills in `CURRENT_STATUS.md`.
-- [ ] Rotate portrait ↔ landscape while overlay is open: panel stays clamped inside visible screen bounds.
+Use JDK 17, Gradle 8.9, SDK 35. Run `gradle testDebugUnitTest assembleDebug lintDebug`. Review XML under app/build/test-results/testDebugUnitTest, the lint report, merged manifest and packaged permission list. The JVM fake records batches and virtual time. It does not exercise Android touch delivery, UI geometry, OEM task killing or signage of notifications.
