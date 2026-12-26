@@ -1,14 +1,18 @@
 package com.artwidj.genshinmacro.domain.storage
 
 import com.artwidj.genshinmacro.domain.engine.GestureCommand
+import com.artwidj.genshinmacro.domain.model.ActionGroup
 import com.artwidj.genshinmacro.domain.model.ActionType
+import com.artwidj.genshinmacro.domain.model.ExecutionMode
+import com.artwidj.genshinmacro.domain.model.LoopMode
+import com.artwidj.genshinmacro.domain.model.LoopSettings
 import com.artwidj.genshinmacro.domain.model.NormalizedPoint
 import com.artwidj.genshinmacro.domain.model.Rotation
+import com.artwidj.genshinmacro.domain.model.RotationAction
 import com.artwidj.genshinmacro.domain.model.RotationStep
 import com.artwidj.genshinmacro.domain.model.ScreenOrientation
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.UUID
 
 sealed interface DecodeResult<out T> {
     data class Success<T>(val value: T, val migratedFromVersion: Int? = null) : DecodeResult<T>
@@ -16,13 +20,13 @@ sealed interface DecodeResult<out T> {
 }
 
 /**
- * Versioned JSON codec for rotations (schema v1).
+ * Versioned JSON codec for rotations (schema v2, reads v1).
  *
  * Uses org.json so there are zero runtime reflection/plugin dependencies and
  * identical behavior on Android and JVM unit tests (with org.json test artifact).
  */
 object RotationJsonCodec {
-    const val CURRENT_SCHEMA_VERSION = 1
+    const val CURRENT_SCHEMA_VERSION = 2
 
     fun encodeRotations(rotations: List<Rotation>): String {
         val root = JSONObject().apply {
@@ -72,7 +76,7 @@ object RotationJsonCodec {
         for (i in 0 until array.length()) {
             val obj = array.optJSONObject(i)
                 ?: return DecodeResult.Failure("Mục rotation #${i + 1} không phải đối tượng JSON hợp lệ.")
-            val rotation = when (val itemResult = decodeRotationObject(obj, index = i)) {
+            val rotation = when (val itemResult = decodeRotationObject(obj, i, schemaVersion)) {
                 is DecodeResult.Success -> itemResult.value
                 is DecodeResult.Failure -> return itemResult
             }
@@ -101,15 +105,8 @@ object RotationJsonCodec {
             return DecodeResult.Failure("Tệp JSON không chứa chuỗi thao tác nào.")
         }
         val remapped = list.map { rotation ->
-            val newId = if (rotation.id in existingIds) UUID.randomUUID().toString() else rotation.id
-            val newSteps = rotation.steps.map { step ->
-                if (newId != rotation.id) step.copy(id = UUID.randomUUID().toString()) else step
-            }
-            rotation.copy(
-                id = newId,
-                steps = newSteps,
-                updatedAtEpochMs = System.currentTimeMillis()
-            )
+            val unique = if (rotation.id in existingIds) rotation.withFreshIds() else rotation
+            unique.copy(updatedAtEpochMs = System.currentTimeMillis())
         }
         return DecodeResult.Success(remapped, migratedFromVersion = base.migratedFromVersion)
     }
@@ -120,22 +117,129 @@ object RotationJsonCodec {
         put("description", rotation.description)
         put("orientation", rotation.orientation.name)
         put("updatedAtEpochMs", rotation.updatedAtEpochMs)
-        put("steps", JSONArray().apply {
-            rotation.steps.forEach { step ->
-                put(JSONObject().apply {
-                    put("id", step.id)
-                    put("label", step.label)
-                    put("actionType", step.actionType.name)
-                    put("x", step.point.x.toDouble())
-                    put("y", step.point.y.toDouble())
-                    put("holdDurationMs", step.holdDurationMs)
-                    put("delayAfterMs", step.delayAfterMs)
-                })
-            }
+        put("loop", JSONObject().apply {
+            put("mode", rotation.loop.mode.name)
+            put("count", rotation.loop.count)
+            put("intervalMs", rotation.loop.intervalMs)
         })
+        put("steps", JSONArray().apply { rotation.steps.forEach { put(encodeStep(it)) } })
     }
 
-    private fun decodeRotationObject(obj: JSONObject, index: Int): DecodeResult<Rotation> {
+    private fun encodeStep(step: RotationStep): JSONObject = JSONObject()
+        .put("id", step.id)
+        .put("label", step.label)
+        .put("groups", JSONArray().apply {
+            step.groups.forEach { group ->
+                put(
+                    JSONObject()
+                        .put("id", group.id)
+                        .put("mode", group.mode.name)
+                        .put("actions", JSONArray().apply { group.actions.forEach { put(encodeAction(it)) } })
+                )
+            }
+        })
+
+    private fun encodePoint(p: NormalizedPoint, into: JSONObject = JSONObject()): JSONObject =
+        into.put("x", p.x.toDouble()).put("y", p.y.toDouble())
+
+    private fun encodePath(path: List<NormalizedPoint>) =
+        JSONArray().apply { path.forEach { put(encodePoint(it)) } }
+
+    private fun encodeAction(action: RotationAction): JSONObject {
+        val o = JSONObject().put("id", action.id)
+        when (action) {
+            is RotationAction.Tap -> encodePoint(action.point, o.put("type", "TAP"))
+            is RotationAction.Hold ->
+                encodePoint(action.point, o.put("type", "HOLD")).put("durationMs", action.durationMs)
+            is RotationAction.Swipe ->
+                o.put("type", "SWIPE").put("path", encodePath(action.path)).put("durationMs", action.durationMs)
+            is RotationAction.Drag ->
+                o.put("type", "DRAG").put("path", encodePath(action.path)).put("durationMs", action.durationMs)
+            is RotationAction.Joystick -> encodePoint(action.center, o.put("type", "JOYSTICK"))
+                .put("targetX", action.target.x.toDouble())
+                .put("targetY", action.target.y.toDouble())
+                .put("durationMs", action.durationMs)
+            is RotationAction.Delay -> o.put("type", "DELAY").put("durationMs", action.durationMs)
+        }
+        if (action !is RotationAction.Delay) o.put("delayAfterMs", action.delayAfterMs)
+        return o
+    }
+
+    // --- Strict v2 readers: a missing or mistyped field rejects the whole document. ---
+
+    private class SchemaException(message: String) : Exception(message)
+
+    private fun JSONObject.text(key: String): String =
+        opt(key) as? String ?: throw SchemaException("trường '$key' phải là chuỗi")
+
+    private fun JSONObject.number(key: String): Double =
+        (opt(key) as? Number)?.toDouble() ?: throw SchemaException("trường '$key' phải là số")
+
+    private fun JSONObject.whole(key: String): Long {
+        val value = number(key)
+        if (value % 1.0 != 0.0) throw SchemaException("trường '$key' phải là số nguyên")
+        return value.toLong()
+    }
+
+    private fun JSONObject.obj(key: String): JSONObject =
+        optJSONObject(key) ?: throw SchemaException("thiếu đối tượng '$key'")
+
+    private fun <T> JSONObject.items(key: String, map: (JSONObject) -> T): List<T> {
+        val array = optJSONArray(key) ?: throw SchemaException("thiếu mảng '$key'")
+        return (0 until array.length()).map { i ->
+            map(array.optJSONObject(i) ?: throw SchemaException("phần tử trong '$key' không hợp lệ"))
+        }
+    }
+
+    private inline fun <reified E : Enum<E>> JSONObject.enum(key: String): E {
+        val raw = text(key)
+        return enumValues<E>().firstOrNull { it.name == raw }
+            ?: throw SchemaException("giá trị '$raw' của '$key' không được hỗ trợ")
+    }
+
+    private fun point(o: JSONObject, x: String = "x", y: String = "y") =
+        NormalizedPoint(o.number(x).toFloat(), o.number(y).toFloat())
+
+    private fun decodeAction(o: JSONObject): RotationAction {
+        val id = o.text("id")
+        val type = o.text("type")
+        if (type == "DELAY") return RotationAction.Delay(id, o.whole("durationMs"))
+        val after = o.whole("delayAfterMs")
+        return when (type) {
+            "TAP" -> RotationAction.Tap(id, point(o), after)
+            "HOLD" -> RotationAction.Hold(id, point(o), o.whole("durationMs"), after)
+            "SWIPE" -> RotationAction.Swipe(id, o.items("path") { point(it) }, o.whole("durationMs"), after)
+            "DRAG" -> RotationAction.Drag(id, o.items("path") { point(it) }, o.whole("durationMs"), after)
+            "JOYSTICK" -> RotationAction.Joystick(
+                id, point(o), point(o, "targetX", "targetY"), o.whole("durationMs"), after
+            )
+            else -> throw SchemaException("loại thao tác '$type' không được hỗ trợ")
+        }
+    }
+
+    private fun decodeStepV2(o: JSONObject) = RotationStep(
+        id = o.text("id"),
+        label = o.text("label"),
+        groups = o.items("groups") { g ->
+            ActionGroup(
+                id = g.text("id"),
+                mode = g.enum<ExecutionMode>("mode"),
+                actions = g.items("actions") { decodeAction(it) }
+            )
+        }
+    )
+
+    private fun decodeLoop(o: JSONObject): LoopSettings {
+        val count = o.whole("count")
+        if (count !in 1L..LoopSettings.MAX_COUNT.toLong()) throw SchemaException("số vòng lặp ngoài giới hạn")
+        return LoopSettings(o.enum<LoopMode>("mode"), count.toInt(), o.whole("intervalMs"))
+    }
+
+    private fun decodeRotationObject(
+        obj: JSONObject,
+        index: Int,
+        schemaVersion: Int
+    ): DecodeResult<Rotation> {
         val id = obj.optString("id", "").trim()
         val name = obj.optString("name", "").trim()
         val description = obj.optString("description", "")
@@ -144,6 +248,36 @@ object RotationJsonCodec {
             ?: return DecodeResult.Failure("Rotation #${index + 1}: hướng màn hình '$orientationRaw' không hợp lệ.")
         val updatedAt = obj.optLong("updatedAtEpochMs", System.currentTimeMillis())
 
+        var loop = LoopSettings()
+        val steps: List<RotationStep>
+        if (schemaVersion >= 2) {
+            try {
+                loop = decodeLoop(obj.obj("loop"))
+                steps = obj.items("steps") { decodeStepV2(it) }
+            } catch (e: SchemaException) {
+                return DecodeResult.Failure("Rotation #${index + 1}: ${e.message}.")
+            }
+        } else {
+            steps = when (val result = decodeStepsV1(obj, index)) {
+                is DecodeResult.Success -> result.value
+                is DecodeResult.Failure -> return result
+            }
+        }
+
+        return DecodeResult.Success(
+            Rotation(
+                id = id,
+                name = name,
+                description = description,
+                orientation = orientation,
+                steps = steps,
+                updatedAtEpochMs = updatedAt,
+                loop = loop
+            )
+        )
+    }
+
+    private fun decodeStepsV1(obj: JSONObject, index: Int): DecodeResult<List<RotationStep>> {
         val stepsArray = obj.optJSONArray("steps")
             ?: return DecodeResult.Failure("Rotation #${index + 1}: thiếu mảng steps.")
 
@@ -169,7 +303,7 @@ object RotationJsonCodec {
             val delayMs = s.optLong("delayAfterMs", 0L)
 
             steps.add(
-                RotationStep(
+                RotationStep.single(
                     id = stepId,
                     label = label,
                     actionType = action,
@@ -180,15 +314,6 @@ object RotationJsonCodec {
             )
         }
 
-        return DecodeResult.Success(
-            Rotation(
-                id = id,
-                name = name,
-                description = description,
-                orientation = orientation,
-                steps = steps,
-                updatedAtEpochMs = updatedAt
-            )
-        )
+        return DecodeResult.Success(steps)
     }
 }

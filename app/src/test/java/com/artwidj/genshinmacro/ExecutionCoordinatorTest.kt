@@ -67,7 +67,7 @@ class ExecutionCoordinatorTest {
         name = "Test Rotation",
         orientation = ScreenOrientation.LANDSCAPE,
         steps = (1..stepCount).map { idx ->
-            RotationStep(
+            RotationStep.single(
                 id = "step-$idx",
                 label = "Step $idx",
                 actionType = if (idx == 2) ActionType.HOLD else ActionType.TAP,

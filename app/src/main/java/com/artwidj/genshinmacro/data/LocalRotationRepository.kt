@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 
 /**
@@ -29,6 +31,7 @@ class LocalRotationRepository(
     private val dataFile = File(storageDir, FILE_NAME)
     private val tempFile = File(storageDir, "$FILE_NAME.tmp")
     private val fileLock = Any()
+    private var pendingBackupName: String? = null
 
     private val _rotations = MutableStateFlow<List<Rotation>>(emptyList())
     override val rotations: StateFlow<List<Rotation>> = _rotations.asStateFlow()
@@ -56,6 +59,7 @@ class LocalRotationRepository(
             val raw = try {
                 dataFile.readText(Charsets.UTF_8)
             } catch (e: Exception) {
+                pendingBackupName = "rotations.unreadable.${System.currentTimeMillis()}.json"
                 _lastWarning.value = "Không thể đọc dữ liệu đã lưu: ${e.message ?: "lỗi I/O"}."
                 _rotations.value = emptyList()
                 return
@@ -70,13 +74,19 @@ class LocalRotationRepository(
                         _activeRotationId.value = decoded.value.firstOrNull()?.id
                         onActiveRotationChanged(_activeRotationId.value)
                     }
-                    if (decoded.migratedFromVersion != null) {
-                        persistLocked(decoded.value)
-                        _lastWarning.value = "Đã nâng cấp dữ liệu từ v${decoded.migratedFromVersion}."
+                    val from = decoded.migratedFromVersion
+                    if (from != null) {
+                        pendingBackupName = "rotations.v$from.backup.${System.currentTimeMillis()}.json"
+                        _lastWarning.value = if (persistLocked(decoded.value)) {
+                            "Đã nâng cấp dữ liệu từ v$from (đã giữ bản sao lưu)."
+                        } else {
+                            "Chưa nâng cấp được dữ liệu v$from; tệp gốc được giữ nguyên."
+                        }
                     }
                 }
                 is DecodeResult.Failure -> {
-                    backupCorruptFileLocked()
+                    pendingBackupName = "rotations.corrupt.${System.currentTimeMillis()}.json"
+                    ensureBackupLocked()
                     _rotations.value = emptyList()
                     _activeRotationId.value = null
                     onActiveRotationChanged(null)
@@ -133,7 +143,7 @@ class LocalRotationRepository(
             val copy = source.copy(
                 id = UUID.randomUUID().toString(),
                 name = copyName,
-                steps = source.steps.map { it.copy(id = UUID.randomUUID().toString()) },
+                steps = source.steps.map { it.withFreshIds() },
                 updatedAtEpochMs = System.currentTimeMillis()
             )
             val updated = listOf(copy) + _rotations.value
@@ -210,6 +220,8 @@ class LocalRotationRepository(
     }
 
     private fun persistLocked(items: List<Rotation>): Boolean {
+        // Never overwrite a file we still owe a backup of.
+        if (!ensureBackupLocked()) return false
         return try {
             if (!storageDir.exists()) storageDir.mkdirs()
             val encoded = RotationJsonCodec.encodeRotations(items).toByteArray(Charsets.UTF_8)
@@ -218,14 +230,12 @@ class LocalRotationRepository(
                 fos.flush()
                 fos.fd.sync()
             }
-            if (dataFile.exists() && !dataFile.delete()) {
-                // Attempt rename replacement directly on POSIX filesystems.
-            }
-            val renamed = tempFile.renameTo(dataFile)
-            if (!renamed) {
-                dataFile.writeBytes(encoded)
-                tempFile.delete()
-            }
+            Files.move(
+                tempFile.toPath(),
+                dataFile.toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING
+            )
             true
         } catch (_: Exception) {
             if (tempFile.exists()) tempFile.delete()
@@ -233,12 +243,14 @@ class LocalRotationRepository(
         }
     }
 
-    private fun backupCorruptFileLocked() {
-        try {
-            val backup = File(storageDir, "rotations.corrupt.${System.currentTimeMillis()}.json")
-            dataFile.copyTo(backup, overwrite = true)
+    private fun ensureBackupLocked(): Boolean {
+        val name = pendingBackupName ?: return true
+        return try {
+            dataFile.copyTo(File(storageDir, name), overwrite = true)
+            pendingBackupName = null
+            true
         } catch (_: Exception) {
-            // Preserve original file if backup fails.
+            false
         }
     }
 

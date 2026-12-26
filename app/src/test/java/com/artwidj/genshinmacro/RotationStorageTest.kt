@@ -24,14 +24,14 @@ class RotationStorageTest {
         description = "Demo",
         orientation = ScreenOrientation.LANDSCAPE,
         steps = listOf(
-            RotationStep(
+            RotationStep.single(
                 id = "s1",
                 label = "Skill E",
                 actionType = ActionType.TAP,
                 point = NormalizedPoint(0.8f, 0.7f),
                 delayAfterMs = 250L
             ),
-            RotationStep(
+            RotationStep.single(
                 id = "s2",
                 label = "Charged",
                 actionType = ActionType.HOLD,
@@ -52,8 +52,8 @@ class RotationStorageTest {
         assertEquals(1, list.size)
         assertEquals("Combo A", list[0].name)
         assertEquals(2, list[0].steps.size)
-        assertEquals(ActionType.HOLD, list[0].steps[1].actionType)
-        assertEquals(600L, list[0].steps[1].holdDurationMs)
+        assertEquals(ActionType.HOLD, list[0].steps[1].asSimple()!!.actionType)
+        assertEquals(600L, list[0].steps[1].asSimple()!!.holdDurationMs)
     }
 
     @Test

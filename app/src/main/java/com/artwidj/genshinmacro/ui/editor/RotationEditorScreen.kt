@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artwidj.genshinmacro.domain.engine.GestureCommand
 import com.artwidj.genshinmacro.domain.model.ActionType
+import com.artwidj.genshinmacro.domain.model.LoopSettings
+import com.artwidj.genshinmacro.domain.model.SimpleAction
 import com.artwidj.genshinmacro.domain.model.NormalizedPoint
 import com.artwidj.genshinmacro.domain.model.Rotation
 import com.artwidj.genshinmacro.domain.model.RotationStep
@@ -76,7 +78,8 @@ fun RotationEditorScreen(
         name = name,
         description = description,
         orientation = orientation,
-        steps = steps.toList()
+        steps = steps.toList(),
+        loop = initialRotation?.loop ?: LoopSettings()
     )
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -213,6 +216,7 @@ fun RotationEditorScreen(
                         )
                     } else {
                         steps.forEachIndexed { index, step ->
+                            val simple = step.asSimple()
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -234,16 +238,20 @@ fun RotationEditorScreen(
                                         fontWeight = FontWeight.Medium
                                     )
                                     Text(
-                                        step.actionType.name,
-                                        color = if (step.actionType == ActionType.HOLD) AppPalette.Info else AppPalette.Accent,
+                                        simple?.actionType?.name ?: "NHÓM",
+                                        color = if (simple?.actionType == ActionType.HOLD) AppPalette.Info else AppPalette.Accent,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
                                 Text(
-                                    "Tọa độ (${fmt(step.point.x)}, ${fmt(step.point.y)})" +
-                                        (if (step.actionType == ActionType.HOLD) " · Giữ ${step.holdDurationMs} ms" else "") +
-                                        " · Chờ ${step.delayAfterMs} ms",
+                                    if (simple == null) {
+                                        "${step.groups.size} nhóm · ${step.groups.sumOf { it.actions.size }} thao tác (chưa sửa được ở đây)"
+                                    } else {
+                                        "Tọa độ (${fmt(simple.point.x)}, ${fmt(simple.point.y)})" +
+                                            (if (simple.actionType == ActionType.HOLD) " · Giữ ${simple.holdDurationMs} ms" else "") +
+                                            " · Chờ ${simple.delayAfterMs} ms"
+                                    },
                                     color = AppPalette.SecondaryText,
                                     fontSize = 11.sp
                                 )
@@ -256,7 +264,7 @@ fun RotationEditorScreen(
                                         val moved = steps.removeAt(index)
                                         steps.add(index + 1, moved)
                                     }
-                                    StepAction("Sửa", enabled = true) {
+                                    StepAction("Sửa", enabled = simple != null) {
                                         editingStep = index to step
                                     }
                                     StepAction("Xóa", enabled = true, color = AppPalette.Danger) {
@@ -271,7 +279,7 @@ fun RotationEditorScreen(
                         text = "＋ Thêm bước",
                         onClick = {
                             val defaultPoint = pickedPoint ?: NormalizedPoint(0.5f, 0.5f)
-                            editingStep = null to RotationStep(
+                            editingStep = null to RotationStep.single(
                                 label = "Bước ${steps.size + 1}",
                                 actionType = ActionType.TAP,
                                 point = defaultPoint,
@@ -331,12 +339,14 @@ private fun StepEditDialog(
     onDismiss: () -> Unit,
     onConfirm: (RotationStep) -> Unit
 ) {
+    // The dialog is only opened for simple steps.
+    val seed = remember(initial) { requireNotNull(initial.asSimple()) }
     var label by remember { mutableStateOf(initial.label) }
-    var actionType by remember { mutableStateOf(initial.actionType) }
-    var xText by remember { mutableStateOf(fmt(initial.point.x)) }
-    var yText by remember { mutableStateOf(fmt(initial.point.y)) }
-    var holdText by remember { mutableStateOf(initial.holdDurationMs.toString()) }
-    var delayText by remember { mutableStateOf(initial.delayAfterMs.toString()) }
+    var actionType by remember { mutableStateOf(seed.actionType) }
+    var xText by remember { mutableStateOf(fmt(seed.point.x)) }
+    var yText by remember { mutableStateOf(fmt(seed.point.y)) }
+    var holdText by remember { mutableStateOf(seed.holdDurationMs.toString()) }
+    var delayText by remember { mutableStateOf(seed.delayAfterMs.toString()) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -452,12 +462,14 @@ private fun StepEditDialog(
                     validationError = "Độ trễ phải là số nguyên ms."
                     return@TextButton
                 }
-                val candidate = initial.copy(
+                val candidate = initial.withSimple(
                     label = label.trim(),
-                    actionType = actionType,
-                    point = NormalizedPoint(x, y),
-                    holdDurationMs = if (actionType == ActionType.HOLD) hold else GestureCommand.MIN_HOLD_DURATION_MS,
-                    delayAfterMs = delay
+                    simple = SimpleAction(
+                        actionType = actionType,
+                        point = NormalizedPoint(x, y),
+                        holdDurationMs = if (actionType == ActionType.HOLD) hold else GestureCommand.MIN_HOLD_DURATION_MS,
+                        delayAfterMs = delay
+                    )
                 )
                 val errors = candidate.validate()
                 if (errors.isNotEmpty()) {

@@ -433,7 +433,9 @@ class DefaultExecutionCoordinator(
                     )
                 }
 
-                val screenPoint = viewport.denormalize(step.point)
+                // validateForExecution() guarantees every step is simple at start.
+                val simple = requireNotNull(step.asSimple())
+                val screenPoint = viewport.denormalize(simple.point)
                 if (screenPoint == null) {
                     lock.withLock {
                         if (activeRunId == runId) {
@@ -447,11 +449,11 @@ class DefaultExecutionCoordinator(
                     return@launch
                 }
 
-                val command = when (step.actionType) {
+                val command = when (simple.actionType) {
                     ActionType.TAP -> GestureCommand.Tap(point = screenPoint)
                     ActionType.HOLD -> GestureCommand.Hold(
                         point = screenPoint,
-                        durationMs = step.holdDurationMs
+                        durationMs = simple.holdDurationMs
                     )
                 }
 
@@ -469,8 +471,8 @@ class DefaultExecutionCoordinator(
                                 _state.value = _state.value.copy(
                                     subPhase = StepSubPhase.WAITING_DELAY,
                                     completedSteps = completedSteps,
-                                    statusMessage = if (step.delayAfterMs > 0L) {
-                                        "Chờ ${step.delayAfterMs} ms sau bước #${stepIndex + 1}."
+                                    statusMessage = if (simple.delayAfterMs > 0L) {
+                                        "Chờ ${simple.delayAfterMs} ms sau bước #${stepIndex + 1}."
                                     } else {
                                         "Hoàn tất bước #${stepIndex + 1}."
                                     }
@@ -495,8 +497,8 @@ class DefaultExecutionCoordinator(
                 }
                 if (abortAfterDispatch) return@launch
 
-                if (step.delayAfterMs > 0L) {
-                    delayFn(step.delayAfterMs)
+                if (simple.delayAfterMs > 0L) {
+                    delayFn(simple.delayAfterMs)
                 }
 
                 lock.withLock {

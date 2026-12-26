@@ -226,10 +226,14 @@ fun CalibrationScreen(
                             val padHeightPx = constraints.maxHeight.toFloat()
 
                             // Show existing steps of active rotation matching orientation
-                            activeRotation?.steps?.forEachIndexed { index, step ->
-                                if (step.point.isInBounds()) {
-                                    val px = (step.point.x * padWidthPx).roundToInt() - 18
-                                    val py = (step.point.y * padHeightPx).roundToInt() - 18
+                            val markers = activeRotation?.steps.orEmpty().flatMapIndexed { index, step ->
+                                step.groups.flatMap { g -> g.actions.flatMap { it.points } }
+                                    .map { index to it }
+                            }
+                            markers.forEach { (index, point) ->
+                                if (point.isInBounds()) {
+                                    val px = (point.x * padWidthPx).roundToInt() - 18
+                                    val py = (point.y * padHeightPx).roundToInt() - 18
                                     Box(
                                         modifier = Modifier
                                             .offset { IntOffset(px, py) }
