@@ -202,7 +202,7 @@ class OverlayService : Service() {
                 .apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
         val prompt =
             android.widget.Button(this).apply {
-                text = "Đặt điểm · giữ để thoát"
+                text = getString(R.string.place)
                 setOnLongClickListener {
                     stopSelf()
                     true
@@ -420,7 +420,7 @@ class OverlayService : Service() {
         val titleGroup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val title =
             TextView(this).apply {
-                text = "Rotation Macro"
+                text = getString(R.string.app_name)
                 setTextColor(AppPalette.PrimaryText.toArgb())
                 textSize = 16f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -429,7 +429,7 @@ class OverlayService : Service() {
             }
         val subtitle =
             TextView(this).apply {
-                text = "CHỜ"
+                text = getString(R.string.idle)
                 setTextColor(Color.rgb(101, 230, 208))
                 textSize = 10f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -466,7 +466,7 @@ class OverlayService : Service() {
 
         val detail =
             TextView(this).apply {
-                text = "Sẵn sàng."
+                text = getString(R.string.ready)
                 setTextColor(AppPalette.SecondaryText.toArgb())
                 textSize = 11f
                 maxLines = 2
@@ -539,7 +539,7 @@ class OverlayService : Service() {
                     android.widget.Toast.LENGTH_SHORT,
                 )
                 .show()
-            detailTextView?.text = "Chưa có chuỗi thao tác. Mở ứng dụng để tạo."
+            detailTextView?.text = getString(R.string.empty)
             return
         }
         val includeInsets = AppContainer.includeSystemInsets.value
@@ -600,7 +600,7 @@ class OverlayService : Service() {
         compactName?.text =
             if (snapshot.phase.isActive) snapshot.rotationName else activeName ?: "Chưa chọn"
         if (snapshot.phase == ExecutionPhase.ERROR && isCollapsed)
-            compactName?.text = "Lỗi · mở xem"
+            compactName?.text = getString(R.string.view_error)
         detailTextView?.text =
             when (snapshot.phase) {
                 ExecutionPhase.IDLE ->
@@ -649,7 +649,7 @@ class OverlayService : Service() {
                     setStroke(dp(1), Color.argb(46, 255, 255, 255))
                 }
             isClickable = true
-            isFocusable = false
+            isFocusable = true
             setOnClickListener {
                 if (AppPalette.style.haptic)
                     performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
@@ -674,7 +674,7 @@ class OverlayService : Service() {
                 }
             elevation = dp(4).toFloat()
             isClickable = true
-            isFocusable = false
+            isFocusable = true
             setOnClickListener {
                 if (AppPalette.style.haptic)
                     performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
@@ -692,11 +692,12 @@ class OverlayService : Service() {
                 elevation = dp(8).toFloat()
             }
         val labels =
-            LinearLayout(this).apply {
+            CapsuleHandle(this) { showOverlay(false) }.apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
                 contentDescription = "Mở bảng điều khiển hoặc kéo để di chuyển"
-                setOnClickListener { showOverlay(false) }
+                isClickable = true
+                isFocusable = true
             }
         compactName =
             TextView(this).apply {
@@ -935,5 +936,15 @@ class OverlayService : Service() {
             "com.artwidj.genshinmacro.action.EMERGENCY_STOP_EXECUTION"
         private const val CHANNEL_ID = "rotation_macro_overlay"
         private const val NOTIFICATION_ID = 41
+    }
+}
+
+/** Use the same expansion path for taps and accessibility click actions. */
+private class CapsuleHandle(context: android.content.Context, private val expand: () -> Unit) :
+    LinearLayout(context) {
+    override fun performClick(): Boolean {
+        super.performClick()
+        expand()
+        return true
     }
 }

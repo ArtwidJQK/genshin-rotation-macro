@@ -30,3 +30,7 @@ Local JVM XML reports show 41 passed, zero skipped or failed (10 schema, 5 stora
 - The controller and dashboard provide Stop. Notification actions depend on OS visibility. Android 13+ may hide foreground notifications in the drawer. No notification permission was added. Check OriginOS battery and overlay restrictions before long loops.
 - Paths are indivisible when assigning markers. Free paths never execute. Draft history is in memory. Reopen the same workspace to recover a flushed snapshot. Calibration and rotation are separate atomic files. Read [technical details](../docs/TECHNICAL_SPEC.md) before changing their commit order.
 - Emulated optical depth uses color and elevation only. No window blur. No inspection of target content. Game terms and enforcement risk remain with the user.
+
+## Candidate local gate
+
+**AUTOMATED TEST VERIFIED** 41/41. **BUILD VERIFIED** debug and lintDebug successful, 0 errors and 4 warnings (three dependency updates available and a tools constructor suggestion for the programmatically created capsule). Local signed debug APK 10,264,122 bytes. No emulator verification. Final Actions evidence belongs to the run for this source commit, separate from local verification.
