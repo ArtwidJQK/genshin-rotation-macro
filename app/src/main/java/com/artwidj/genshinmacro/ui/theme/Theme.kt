@@ -1,65 +1,74 @@
 package com.artwidj.genshinmacro.ui.theme
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
+import android.content.Context
+import android.content.res.Configuration
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.*
 
-object AppPalette {
-    val Background = Color(0xFF080D16)
-    val SurfaceGlass = Color(0xCC172231)
-    val Accent = Color(0xFF65E6D0)
-    val Warning = Color(0xFFFFC17D)
-    val Danger = Color(0xFFFF7D87)
-    val Info = Color(0xFF8CBFC5)
-    val PrimaryText = Color(0xFFF2F7FA)
-    val SecondaryText = Color(0xFFADB9C8)
-    val BorderGlass = Color(0x2EFFFFFF)
+data class Appearance(val theme: Int = 0, val accent: Int = 0, val opacity: Int = 92,
+    val motion: Int = 1, val haptic: Boolean = true) {
+    val duration get() = listOf(0,160,250)[motion]
 }
 
-private val AppColors = darkColorScheme(
-    primary = AppPalette.Accent,
-    onPrimary = Color(0xFF06201D),
-    secondary = AppPalette.Info,
-    onSecondary = Color(0xFF0A1C22),
-    background = AppPalette.Background,
-    onBackground = AppPalette.PrimaryText,
-    surface = AppPalette.SurfaceGlass,
-    onSurface = AppPalette.PrimaryText,
-    surfaceVariant = Color(0xFF202C3B),
-    onSurfaceVariant = AppPalette.SecondaryText,
-    error = AppPalette.Danger,
-    outline = Color(0xFF465464)
-)
+object AppPalette {
+    private lateinit var context: Context
+    var style by mutableStateOf(Appearance())
+        private set
+    private var night by mutableStateOf(true)
+    private val prefs get() = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+
+    fun init(c: Context) {
+        context = c.applicationContext
+        refresh()
+        style = Appearance(prefs.getInt("theme",0).coerceIn(0,2), prefs.getInt("accent",0).coerceIn(0,2),
+            prefs.getInt("opacity",92).coerceIn(84,100), prefs.getInt("motion",1).coerceIn(0,2),
+            prefs.getBoolean("haptic",true))
+    }
+
+    fun refresh() {
+        night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    fun save(next: Appearance) {
+        style = next
+        prefs.edit().putInt("theme",next.theme).putInt("accent",next.accent).putInt("opacity",next.opacity)
+            .putInt("motion",next.motion).putBoolean("haptic",next.haptic).apply()
+    }
+
+    val dark get() = style.theme == 0 || (style.theme == 2 && night)
+    val Background get() = if (dark) Color(0xFF0C111B) else Color(0xFFF0F4FA)
+    val SurfaceGlass get() = (if (dark) Color(0xFF1B2636) else Color.White).copy(style.opacity/100f)
+    val Accent get() = if (dark) listOf(Color(0xFFA7D8F6),Color(0xFF9CDEDA),Color(0xFFCEC1F7))[style.accent]
+        else listOf(Color(0xFF175979),Color(0xFF09645F),Color(0xFF60478D))[style.accent]
+    val Warning get() = if (dark) Color(0xFFFFCB94) else Color(0xFF874708)
+    val Danger get() = if (dark) Color(0xFFFFA3AB) else Color(0xFF982C44)
+    val Info get() = Accent
+    val PrimaryText get() = if (dark) Color(0xFFF1F5FC) else Color(0xFF152438)
+    val SecondaryText get() = if (dark) Color(0xFFB2BED0) else Color(0xFF425570)
+    val BorderGlass get() = PrimaryText.copy(.14f)
+    val radius = 22.dp
+    val spacing = 16.dp
+    val elevation = 8.dp
+}
 
 @Composable
-fun GenshinMacroTheme(content: @Composable () -> Unit) {
-    val base = MaterialTheme.typography
+fun GenshinMacroTheme(content: @Composable () -> Unit) = with(AppPalette) {
+    val base = if (dark) darkColorScheme() else lightColorScheme()
+    val type = MaterialTheme.typography
     MaterialTheme(
-        colorScheme = AppColors,
-        typography = base.copy(
-            headlineLarge = base.headlineLarge.copy(
-                fontFamily = FontFamily.SansSerif,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = (-0.45).sp
-            ),
-            headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.Medium),
-            titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Medium),
-            titleMedium = base.titleMedium.copy(fontWeight = FontWeight.Medium),
-            bodyLarge = base.bodyLarge.copy(
-                fontFamily = FontFamily.SansSerif,
-                fontWeight = FontWeight.Normal,
-                lineHeight = 23.sp
-            ),
-            bodyMedium = base.bodyMedium.copy(
-                fontFamily = FontFamily.SansSerif,
-                fontWeight = FontWeight.Normal,
-                lineHeight = 20.sp
-            )
-        ),
-        content = content
-    )
+        colorScheme = base.copy(primary = Accent, onPrimary = Background, secondary = Accent,
+            secondaryContainer = Accent.copy(.18f), onSecondaryContainer = Accent,
+            background = Background, onBackground = PrimaryText, surface = SurfaceGlass,
+            onSurface = PrimaryText, onSurfaceVariant = SecondaryText, outlineVariant = BorderGlass,
+            error = Danger),
+        shapes = Shapes(large = RoundedCornerShape(radius), small = RoundedCornerShape(12.dp)),
+        typography = type.copy(
+            headlineMedium = type.headlineMedium.copy(fontWeight = FontWeight.Medium, letterSpacing = (-.6).sp),
+            titleLarge = type.titleLarge.copy(fontWeight = FontWeight.Medium, letterSpacing = (-.3).sp),
+            labelMedium = type.labelMedium.copy(letterSpacing = .5.sp)
+        ), content = content)
 }

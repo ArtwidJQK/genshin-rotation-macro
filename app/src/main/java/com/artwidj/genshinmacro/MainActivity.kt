@@ -1,6 +1,9 @@
 package com.artwidj.genshinmacro
 
 import com.artwidj.genshinmacro.data.Draft
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.*
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -40,6 +43,7 @@ private sealed interface AppRoute {
 }
 
 class MainActivity : ComponentActivity() {
+    private var resumed by mutableStateOf(false)
     private var overlayPermissionGranted by mutableStateOf(false)
     private var overlayRunning by mutableStateOf(false)
     private var accessibilityEnabledInSettings by mutableStateOf(false)
@@ -76,8 +80,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val editing = route !is AppRoute.Dashboard && route !is AppRoute.GestureTest
+            LaunchedEffect(resumed, editing) { OverlayService.editorVisible(resumed && editing) }
+            val transition = remember { Animatable(1f) }
+            LaunchedEffect(route) {
+                transition.snapTo(.84f)
+                transition.animateTo(1f, tween(AppPalette.style.duration))
+            }
             GenshinMacroTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = AppPalette.Background) {
+                Surface(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = transition.value; translationY = (1f-transition.value)*60 }, color = AppPalette.Background) {
                     when (val current = route) {
                         is AppRoute.Dashboard -> DashboardScreen(
                             overlayPermissionGranted = overlayPermissionGranted,
@@ -163,7 +174,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         refreshPlatformStates()
+    }
+
+    override fun onPause() {
+        resumed = false
+        OverlayService.editorVisible(false)
+        super.onPause()
     }
 
     private fun refreshPlatformStates() {

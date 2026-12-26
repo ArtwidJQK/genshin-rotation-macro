@@ -194,3 +194,4 @@
 - V0.4-B Add hierarchical builder, timing view and recoverable draft history. Device acceptance pending.
 - V0.4-C Replace simulated picker with explicit foreground marker and path calibration. Device acceptance pending.
 - V0.4-D Compile coordinated strokes and run cancellable operation cursors across loops. Device acceptance pending.
+- V0.4-E Refocus workspace, introduce adaptive glass tokens and compact execution controls. Device acceptance pending.

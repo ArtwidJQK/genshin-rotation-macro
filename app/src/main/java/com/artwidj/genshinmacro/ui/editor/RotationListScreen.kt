@@ -3,6 +3,8 @@ package com.artwidj.genshinmacro.ui.editor
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -88,7 +90,7 @@ fun RotationListScreen(
                 subtitle = "${rotations.size} chuỗi đã lưu cục bộ",
                 onBack = onBack,
                 trailing = {
-                    GlassPill(text = "P4", tint = AppPalette.Accent, horizontalPadding = 10)
+                    GlassPill(text = "JSON", tint = AppPalette.Accent, horizontalPadding = 10)
                 }
             )
 
@@ -148,7 +150,7 @@ fun RotationListScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Chưa có chuỗi thao tác nào", color = AppPalette.PrimaryText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            "Chạm 'Tạo mới' để thêm các bước TAP/HOLD theo tọa độ chuẩn hóa, hoặc nhập tệp JSON đã xuất trước đó.",
+                            "Chạm 'Tạo mới' để thêm các bước và cử chỉ theo tọa độ chuẩn hóa, hoặc nhập tệp JSON đã xuất trước đó.",
                             color = AppPalette.SecondaryText,
                             fontSize = 13.sp,
                             lineHeight = 19.sp
@@ -196,7 +198,7 @@ fun RotationListScreen(
                             }
 
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 MiniChip(
@@ -242,7 +244,7 @@ fun RotationListScreen(
     deleteCandidate?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteCandidate = null },
-            containerColor = Color(0xFF152030),
+            containerColor = AppPalette.SurfaceGlass.copy(1f),
             title = { Text("Xóa chuỗi thao tác?", color = AppPalette.PrimaryText) },
             text = {
                 Text(
@@ -272,7 +274,7 @@ fun RotationListScreen(
     if (showImportDialog) {
         AlertDialog(
             onDismissRequest = { showImportDialog = false },
-            containerColor = Color(0xFF152030),
+            containerColor = AppPalette.SurfaceGlass.copy(1f),
             title = { Text("Nhập chuỗi từ JSON", color = AppPalette.PrimaryText) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -323,7 +325,7 @@ fun RotationListScreen(
     exportPreview?.let { json ->
         AlertDialog(
             onDismissRequest = { exportPreview = null },
-            containerColor = Color(0xFF152030),
+            containerColor = AppPalette.SurfaceGlass.copy(1f),
             title = { Text("Xuất dữ liệu JSON", color = AppPalette.PrimaryText) },
             text = {
                 Column(
@@ -386,7 +388,7 @@ private fun MiniChip(
             .background(bg)
             .border(1.dp, fg.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 6.dp)
+            .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 14.dp)
     ) {
         Text(text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
     }

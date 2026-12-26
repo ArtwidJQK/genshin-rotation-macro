@@ -101,7 +101,7 @@ fun GestureTestScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             ScreenHeader(
-                title = "Thử cử chỉ (P2)",
+                title = "Thử cử chỉ",
                 subtitle = "Môi trường kiểm thử tách biệt",
                 onBack = onBack,
                 trailing = {
@@ -123,7 +123,7 @@ fun GestureTestScreen(
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        "Dịch vụ chỉ bật khả năng canPerformGestures=true để gửi lệnh TAP và HOLD do bạn chủ động kích hoạt. " +
+                        "Dịch vụ chỉ bật khả năng canPerformGestures=true để gửi cử chỉ do bạn chủ động kích hoạt. " +
                             "Không đọc nội dung màn hình, không theo dõi sự kiện ứng dụng khác, không truy cập bộ nhớ trò chơi.",
                         color = AppPalette.SecondaryText,
                         fontSize = 13.sp,

@@ -1,5 +1,7 @@
 package com.artwidj.genshinmacro.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,7 +43,7 @@ fun AmbientBackground(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF101A2A), AppPalette.Background, Color(0xFF0B111D))
+                    listOf(AppPalette.Background, AppPalette.Background)
                 )
             )
     ) {
@@ -52,7 +54,7 @@ fun AmbientBackground(
                 .alpha(glowAlpha)
                 .background(
                     Brush.radialGradient(
-                        listOf(Color(0xFF36B9C8), Color(0x0036B9C8))
+                        listOf(AppPalette.Accent, AppPalette.Accent.copy(0f))
                     ),
                     CircleShape
                 )
@@ -81,14 +83,14 @@ fun GlassCard(
 ) {
     Column(
         modifier = modifier
-            .shadow(18.dp, RoundedCornerShape(27.dp), ambientColor = AppPalette.Accent.copy(alpha = 0.045f))
-            .clip(RoundedCornerShape(27.dp))
+            .shadow(AppPalette.elevation, RoundedCornerShape(AppPalette.radius), ambientColor = AppPalette.Accent.copy(alpha = 0.045f))
+            .clip(RoundedCornerShape(AppPalette.radius))
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xD91F2D3D), Color(0xCC141F2D), Color(0xD91C2938))
+                    listOf(AppPalette.SurfaceGlass, AppPalette.SurfaceGlass.copy(alpha = AppPalette.style.opacity / 110f))
                 )
             )
-            .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(27.dp))
+            .border(1.dp, AppPalette.BorderGlass, RoundedCornerShape(AppPalette.radius))
             .padding(contentPadding.dp),
         content = content
     )
@@ -138,7 +140,7 @@ fun ScreenHeader(
         if (onBack != null) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp).semantics { contentDescription = "Trở lại" }
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.08f))
                     .border(1.dp, AppPalette.BorderGlass, CircleShape)
@@ -183,31 +185,16 @@ fun GlassPrimaryButton(
     danger: Boolean = false,
     enabled: Boolean = true
 ) {
-    val gradient = when {
-        !enabled -> listOf(Color(0xFF1D2733), Color(0xFF23303E))
-        danger -> listOf(Color(0xFF7A2D37), Color(0xFF963844))
-        highlighted -> listOf(Color(0xFF155F59), Color(0xFF1C796F))
-        else -> listOf(Color(0xFF263747), Color(0xFF34495B))
+    val color = when {
+        danger -> AppPalette.Danger
+        highlighted -> AppPalette.Accent
+        else -> AppPalette.SurfaceGlass
     }
-    Box(
-        modifier = modifier
-            .height(50.dp)
-            .clip(CircleShape)
-            .background(Brush.horizontalGradient(gradient))
-            .border(1.dp, Color.White.copy(alpha = if (enabled) 0.16f else 0.08f), CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 18.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            color = if (enabled) Color.White else AppPalette.SecondaryText.copy(alpha = 0.6f),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+    androidx.compose.material3.Button(onClick, modifier.heightIn(min = 50.dp), enabled,
+        shape = RoundedCornerShape(15.dp),
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = color,
+            contentColor = if (danger || highlighted) AppPalette.Background else AppPalette.PrimaryText)) {
+        Text(text)
     }
 }
 

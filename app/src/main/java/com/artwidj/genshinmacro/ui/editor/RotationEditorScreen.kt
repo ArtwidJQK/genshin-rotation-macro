@@ -25,8 +25,13 @@ fun Tools(content: @Composable RowScope.() -> Unit) {
 
 @Composable
 fun Tool(label: String, enabled: Boolean = true, selected: Boolean = false, click: () -> Unit) {
-    if (selected) FilledTonalButton(onClick = click, enabled = enabled) { Text(label) }
-    else TextButton(onClick = click, enabled = enabled) { Text(label) }
+    val view = androidx.compose.ui.platform.LocalView.current
+    val feedback = {
+        if (AppPalette.style.haptic) view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+        click()
+    }
+    if (selected) FilledTonalButton(onClick = feedback, enabled = enabled) { Text(label) }
+    else TextButton(onClick = feedback, enabled = enabled) { Text(label) }
 }
 
 @Composable
@@ -143,7 +148,7 @@ fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) 
                             if (r.steps.isEmpty()) Text("Thêm bước đầu tiên hoặc đặt điểm tự do.")
                         }
                         itemsIndexed(r.steps, key = { _, s -> s.id }) { i, s ->
-                            Column(Modifier.animateItem().fillMaxWidth()) {
+                            Column((if (AppPalette.style.duration == 0) Modifier else Modifier.animateItem()).fillMaxWidth()) {
                                 Text("${i+1}   ${s.label}", style = MaterialTheme.typography.titleMedium)
                                 Text("${s.ms} ms  ·  " + s.groups.joinToString(" → ") { g ->
                                     g.actions.joinToString(if (g.mode == ExecutionMode.PARALLEL) " + " else " › ") { it.kind.name }
@@ -155,7 +160,7 @@ fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) 
                                 HorizontalDivider()
                             }
                         }
-                    } else if (action == null || group == null) {
+                    } else if (action == null) {
                         item {
                             Field("Tên bước", step.label) {
                                 (it.isNotBlank() && it.length <= 60).also { ok -> if (ok) update(step.copy(label = it)) }
@@ -175,7 +180,7 @@ fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) 
                             fun set(next: ActionGroup) = groups(step.groups.replace(gi, next))
                             val parallel = g.mode == ExecutionMode.PARALLEL
                             item(key = "group-" + g.id) {
-                                GlassCard(Modifier.animateItem(), 12) {
+                                GlassCard((if (AppPalette.style.duration == 0) Modifier else Modifier.animateItem()), 12) {
                                     Text("Nhóm ${gi+1}  ·  ${g.ms} ms", style = MaterialTheme.typography.titleMedium)
                                     Tools {
                                         Tool("Nối tiếp", selected = !parallel) { set(g.copy(mode = ExecutionMode.SEQUENTIAL)) }
@@ -190,7 +195,7 @@ fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) 
                             g.actions.forEachIndexed { ai, a ->
                                 val start = elapsed
                                 item(key = "action-" + a.id) {
-                                    Column(Modifier.animateItem().padding(start = 12.dp)) {
+                                    Column((if (AppPalette.style.duration == 0) Modifier else Modifier.animateItem()).padding(start = 12.dp)) {
                                         Text("${if (parallel) "∥" else ai+1}   ${a.kind}  ·  ${a.ms} ms  +  ${a.delayAfterMs} ms")
                                         if (timeline) {
                                             Text("$start → ${start+a.ms} ms", color = AppPalette.Info)
