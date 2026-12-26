@@ -8,6 +8,7 @@
     <application
         android:name=".GenshinMacroApp"
         android:allowBackup="false"
+        android:icon="@drawable/ic_rotation"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">

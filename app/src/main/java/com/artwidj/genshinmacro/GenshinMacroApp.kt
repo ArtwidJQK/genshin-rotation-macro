@@ -6,7 +6,7 @@ import com.artwidj.genshinmacro.di.AppContainer
 class GenshinMacroApp : Application() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        com.artwidj.genshinmacro.ui.theme.AppPalette.refresh()
+        com.artwidj.genshinmacro.ui.theme.AppPalette.refresh(newConfig)
     }
 
     override fun onCreate() {

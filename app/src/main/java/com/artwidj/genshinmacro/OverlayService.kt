@@ -1,10 +1,6 @@
 package com.artwidj.genshinmacro
 
 import android.app.Notification
-import com.artwidj.genshinmacro.ui.theme.AppPalette
-import androidx.compose.ui.graphics.toArgb
-import com.artwidj.genshinmacro.ui.calibration.LayerOwner
-import com.artwidj.genshinmacro.data.Draft
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -27,23 +23,27 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.ui.graphics.toArgb
+import com.artwidj.genshinmacro.data.Draft
 import com.artwidj.genshinmacro.data.ViewportHelper
 import com.artwidj.genshinmacro.di.AppContainer
 import com.artwidj.genshinmacro.domain.engine.ExecutionPhase
 import com.artwidj.genshinmacro.domain.engine.ExecutionSnapshot
+import com.artwidj.genshinmacro.ui.calibration.LayerOwner
+import com.artwidj.genshinmacro.ui.theme.AppPalette
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 /**
  * Foreground overlay service hosting the draggable floating control panel and GRM capsule.
  *
  * Preserves P1 window decisions strictly:
- * - NO FLAG_BLUR_BEHIND and NO setBlurBehindRadius (caused broad full-window blur on OriginOS).
+ * - Surface-only lighting, without window blur.
  * - Non-focusable, non-touch-modal window so touches outside pass straight through.
  * - Translucent navy gradient, subtle specular border, and elevation.
  * - START_NOT_STICKY; never auto-resumes execution on restart.
@@ -51,9 +51,11 @@ import kotlin.math.abs
 class OverlayService : Service() {
     private val windowContext by lazy {
         if (Build.VERSION.SDK_INT >= 30) {
-            val screen = getSystemService(android.hardware.display.DisplayManager::class.java)
-                .getDisplay(android.view.Display.DEFAULT_DISPLAY)
-            createDisplayContext(screen).createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+            val screen =
+                getSystemService(android.hardware.display.DisplayManager::class.java)
+                    .getDisplay(android.view.Display.DEFAULT_DISPLAY)
+            createDisplayContext(screen)
+                .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
         } else this
     }
     private lateinit var windowManager: WindowManager
@@ -69,39 +71,53 @@ class OverlayService : Service() {
     // Live UI references updated from ExecutionCoordinator StateFlow
     private var statusTextView: TextView? = null
     private var detailTextView: TextView? = null
-    private var bubbleDotView: View? = null
+    private var renderedStyle = AppPalette.style
+    private var renderedDark = AppPalette.dark
     private var startBtn: TextView? = null
     private var pauseResumeBtn: TextView? = null
     private var skipBtn: TextView? = null
     private var stopBtn: TextView? = null
     private var latestSnapshot: ExecutionSnapshot = ExecutionSnapshot()
 
-    private val screenOff = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: android.content.Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF) {
-                serviceScope.launch { AppContainer.executionCoordinator.stop("Màn hình đã tắt.") }
-                stopSelf()
+    private val screenOff =
+        object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context, intent: Intent) {
+                if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                    serviceScope.launch {
+                        AppContainer.executionCoordinator.stop("Màn hình đã tắt.")
+                    }
+                    stopSelf()
+                }
             }
         }
-    }
 
     private fun permits(v: com.artwidj.genshinmacro.domain.model.ViewportInfo): Boolean =
-        isRunning && owner == null && overlayView?.isAttachedToWindow == true &&
-        Settings.canDrawOverlays(this) && getSystemService(android.os.PowerManager::class.java).isInteractive &&
-        !getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked &&
-        ViewportHelper.currentViewport(windowContext, AppContainer.includeSystemInsets.value) == v
+        isRunning &&
+            owner == null &&
+            overlayView?.isAttachedToWindow == true &&
+            Settings.canDrawOverlays(this) &&
+            getSystemService(android.os.PowerManager::class.java).isInteractive &&
+            !getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked &&
+            ViewportHelper.currentViewport(windowContext, AppContainer.includeSystemInsets.value) ==
+                v
 
     override fun onCreate() {
         super.onCreate()
         AppContainer.ensureInitialized(applicationContext)
         windowManager = windowContext.getSystemService(WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
-        instance = this
+        instance = java.lang.ref.WeakReference(this)
         registerReceiver(screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
         serviceScope.launch {
             while (true) {
                 kotlinx.coroutines.delay(500)
-                if (!Settings.canDrawOverlays(this@OverlayService)) { stopSelf(); break }
+                if (
+                    !Settings.canDrawOverlays(this@OverlayService) ||
+                        (isRunning && overlayView?.isAttachedToWindow != true)
+                ) {
+                    stopSelf()
+                    break
+                }
             }
         }
         observeExecutionState()
@@ -174,103 +190,139 @@ class OverlayService : Service() {
 
     private fun arm(draft: Draft) {
         removeOverlay()
-        val params = WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
-        val prompt = android.widget.Button(this).apply {
-            text = "Đặt điểm · giữ để thoát"
-            setOnLongClickListener { stopSelf(); true }
-            setOnClickListener {
-                if (draft.closed || draft !== Draft.active || latestSnapshot.phase.isActive) {
+        val params =
+            WindowManager.LayoutParams(
+                    -2,
+                    -2,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                    PixelFormat.TRANSLUCENT,
+                )
+                .apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
+        val prompt =
+            android.widget.Button(this).apply {
+                text = "Đặt điểm · giữ để thoát"
+                setOnLongClickListener {
                     stopSelf()
-                    return@setOnClickListener
+                    true
                 }
-                val v = ViewportHelper.currentViewport(windowContext, AppContainer.includeSystemInsets.value)
-                if (!v.isValid() || v.orientation != draft.value.orientation) {
-                    android.widget.Toast.makeText(context, "Cần màn hình " + draft.value.orientation.displayName, 1).show()
-                    return@setOnClickListener
+                setOnClickListener {
+                    if (draft.closed || draft !== Draft.active || latestSnapshot.phase.isActive) {
+                        stopSelf()
+                        return@setOnClickListener
+                    }
+                    val v =
+                        ViewportHelper.currentViewport(
+                            windowContext,
+                            AppContainer.includeSystemInsets.value,
+                        )
+                    if (!v.isValid() || v.orientation != draft.value.orientation) {
+                        android.widget.Toast.makeText(
+                                context,
+                                "Cần màn hình " + draft.value.orientation.displayName,
+                                android.widget.Toast.LENGTH_LONG,
+                            )
+                            .show()
+                        return@setOnClickListener
+                    }
+                    removeOverlay()
+                    params.width = -1
+                    params.height = -1
+                    params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        params.setFitInsetsTypes(0)
+                        params.layoutInDisplayCutoutMode =
+                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    }
+                    val layer = LayerOwner().also { owner = it }
+                    attachLayer(layer.view(windowContext, draft) { stopSelf() }, params)
                 }
-                removeOverlay()
-                params.width = -1
-                params.height = -1
-                params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                if (Build.VERSION.SDK_INT >= 30) {
-                    params.setFitInsetsTypes(0)
-                    params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                }
-                val layer = LayerOwner().also { owner = it }
-                attachLayer(layer.view(windowContext, draft) { stopSelf() }, params)
             }
-        }
         attachLayer(prompt, params)
     }
 
     private fun attachLayer(view: View, params: WindowManager.LayoutParams) {
-        runCatching { windowManager.addView(view, params) }.onSuccess {
-            overlayView = view
-            isRunning = true
-        }.onFailure {
-            android.widget.Toast.makeText(this, "Không thể mở lớp phủ", 1).show()
-            stopSelf()
-        }
+        runCatching { windowManager.addView(view, params) }
+            .onSuccess {
+                overlayView = view
+                isRunning = true
+            }
+            .onFailure {
+                android.widget.Toast.makeText(
+                        this,
+                        "Không thể mở lớp phủ",
+                        android.widget.Toast.LENGTH_LONG,
+                    )
+                    .show()
+                stopSelf()
+            }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (owner != null) { stopSelf(); return }
+        if (owner != null) {
+            stopSelf()
+            return
+        }
+        if (statusTextView == null) return
         serviceScope.launch { AppContainer.executionCoordinator.stop("Cấu hình màn hình đã đổi.") }
         // Re-clamp overlay position so it never stays off-screen after rotation.
-        overlayView?.post {
-            updatePosition(currentX, currentY)
-        }
+        overlayView?.post { updatePosition(currentX, currentY) }
     }
 
     private fun promoteToForeground() {
-        val stopIntent = Intent(this, OverlayService::class.java).apply {
-            action = ACTION_STOP
-        }
-        val stopPendingIntent = PendingIntent.getService(
-            this,
-            1,
-            stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val stopIntent = Intent(this, OverlayService::class.java).apply { action = ACTION_STOP }
+        val stopPendingIntent =
+            PendingIntent.getService(
+                this,
+                1,
+                stopIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
 
-        val emergencyIntent = Intent(this, OverlayService::class.java).apply {
-            action = ACTION_EMERGENCY_STOP_EXECUTION
-        }
-        val emergencyPendingIntent = PendingIntent.getService(
-            this,
-            2,
-            emergencyIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val emergencyIntent =
+            Intent(this, OverlayService::class.java).apply {
+                action = ACTION_EMERGENCY_STOP_EXECUTION
+            }
+        val emergencyPendingIntent =
+            PendingIntent.getService(
+                this,
+                2,
+                emergencyIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
 
-        val emergencyAction = Notification.Action.Builder(
-            Icon.createWithResource(this, android.R.drawable.ic_media_pause),
-            "Dừng chuỗi",
-            emergencyPendingIntent
-        ).build()
-        val stopAction = Notification.Action.Builder(
-            Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
-            "Tắt bảng nổi",
-            stopPendingIntent
-        ).build()
+        val emergencyAction =
+            Notification.Action.Builder(
+                    Icon.createWithResource(this, android.R.drawable.ic_media_pause),
+                    "Dừng chuỗi",
+                    emergencyPendingIntent,
+                )
+                .build()
+        val stopAction =
+            Notification.Action.Builder(
+                    Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
+                    "Tắt bảng nổi",
+                    stopPendingIntent,
+                )
+                .build()
 
-        val notification = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_view)
-            .setContentTitle("Rotation Macro · Bảng nổi")
-            .setContentText("Bảng điều khiển đang hoạt động. Chạm Dừng để ngừng ngay.")
-            .setOngoing(true)
-            .addAction(emergencyAction)
-            .addAction(stopAction)
-            .build()
+        val notification =
+            Notification.Builder(this, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_menu_view)
+                .setContentTitle("Rotation Macro · Bảng nổi")
+                .setContentText("Bảng điều khiển đang hoạt động. Chạm Dừng để ngừng ngay.")
+                .setOngoing(true)
+                .addAction(emergencyAction)
+                .addAction(stopAction)
+                .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
                 NOTIFICATION_ID,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
             )
         } else {
             startForeground(NOTIFICATION_ID, notification)
@@ -280,28 +332,34 @@ class OverlayService : Service() {
     private fun showOverlay(collapsed: Boolean) {
         removeOverlay()
         isCollapsed = collapsed
+        renderedStyle = AppPalette.style
+        renderedDark = AppPalette.dark
 
-        val params = WindowManager.LayoutParams(
-            dp(if (collapsed) 228 else 292).coerceAtMost(resources.displayMetrics.widthPixels),
-            if (collapsed) dp(60) else WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = currentX
-            y = currentY
-        }
+        val params =
+            WindowManager.LayoutParams(
+                    dp(if (collapsed) 228 else 292)
+                        .coerceAtMost(resources.displayMetrics.widthPixels),
+                    if (collapsed) dp(60) else WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT,
+                )
+                .apply {
+                    gravity = Gravity.TOP or Gravity.START
+                    x = currentX
+                    y = currentY
+                }
 
         val view = if (collapsed) createBubble() else createPanel()
-        val attached = try {
-            windowManager.addView(view, params)
-            true
-        } catch (_: Exception) {
-            false
-        }
+        val attached =
+            try {
+                windowManager.addView(view, params)
+                true
+            } catch (_: Exception) {
+                false
+            }
 
         if (!attached) {
             stopSelf()
@@ -315,134 +373,139 @@ class OverlayService : Service() {
         view.alpha = 0f
         view.scaleX = if (collapsed) 0.94f else 0.97f
         view.scaleY = if (collapsed) 0.94f else 0.97f
-        view.animate()
+        view
+            .animate()
             .alpha(1f)
             .scaleX(1f)
             .scaleY(1f)
             .setDuration(AppPalette.style.duration.toLong())
             .start()
-        view.post {
-            updatePosition(currentX, currentY)
-        }
+        view.post { updatePosition(currentX, currentY) }
     }
 
     private fun createPanel(): View {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(14))
-            background = glassBackground(isBubble = false)
-            elevation = dp(18).toFloat()
-            clipToOutline = true
-        }
-
-        val dragIndicator = View(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(3).toFloat()
-                setColor(Color.argb(155, 230, 244, 250))
+        val root =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(12), dp(16), dp(14))
+                background = glassBackground(isBubble = false)
+                elevation = dp(18).toFloat()
+                clipToOutline = true
             }
-        }
+
+        val dragIndicator =
+            View(this).apply {
+                background =
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(3).toFloat()
+                        setColor(Color.argb(155, 230, 244, 250))
+                    }
+            }
         root.addView(
             dragIndicator,
             LinearLayout.LayoutParams(dp(34), dp(4)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 bottomMargin = dp(10)
-            }
+            },
         )
         attachDrag(dragIndicator)
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val header =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
 
-        val titleGroup = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        val title = TextView(this).apply {
-            text = "Rotation Macro"
-            setTextColor(AppPalette.PrimaryText.toArgb())
-            textSize = 16f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            letterSpacing = -0.015f
-            maxLines = 1
-        }
-        val subtitle = TextView(this).apply {
-            text = "CHỜ"
-            setTextColor(Color.rgb(101, 230, 208))
-            textSize = 10f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            letterSpacing = 0.08f
-            maxLines = 1
-            setPadding(0, dp(2), 0, 0)
-        }
+        val titleGroup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val title =
+            TextView(this).apply {
+                text = "Rotation Macro"
+                setTextColor(AppPalette.PrimaryText.toArgb())
+                textSize = 16f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                letterSpacing = -0.015f
+                maxLines = 1
+            }
+        val subtitle =
+            TextView(this).apply {
+                text = "CHỜ"
+                setTextColor(Color.rgb(101, 230, 208))
+                textSize = 10f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                letterSpacing = 0.08f
+                maxLines = 1
+                setPadding(0, dp(2), 0, 0)
+            }
         statusTextView = subtitle
         titleGroup.addView(title)
         titleGroup.addView(subtitle)
         attachDrag(titleGroup)
         header.addView(
             titleGroup,
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
         )
 
-        val minimize = iconButton("−", "Thu gọn bảng nổi") {
-            showOverlay(collapsed = true)
-        }
-        val close = iconButton("×", "Đóng bảng nổi") {
-            serviceScope.launch {
-                AppContainer.executionCoordinator.stop("Đã đóng bảng nổi.")
-                stopSelf()
+        val minimize = iconButton("−", "Thu gọn bảng nổi") { showOverlay(collapsed = true) }
+        val close =
+            iconButton("×", "Đóng bảng nổi") {
+                serviceScope.launch {
+                    AppContainer.executionCoordinator.stop("Đã đóng bảng nổi.")
+                    stopSelf()
+                }
             }
-        }
-        header.addView(minimize, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-            marginStart = dp(6)
-        })
-        header.addView(close, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-            marginStart = dp(6)
-        })
+        header.addView(
+            minimize,
+            LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(6) },
+        )
+        header.addView(
+            close,
+            LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(6) },
+        )
         root.addView(header)
 
-        val detail = TextView(this).apply {
-            text = "Sẵn sàng."
-            setTextColor(AppPalette.SecondaryText.toArgb())
-            textSize = 11f
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, dp(8), 0, dp(10))
-        }
+        val detail =
+            TextView(this).apply {
+                text = "Sẵn sàng."
+                setTextColor(AppPalette.SecondaryText.toArgb())
+                textSize = 11f
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(8), 0, dp(10))
+            }
         detailTextView = detail
         attachDrag(detail)
         root.addView(detail)
 
         // Hybrid execution controls row: Start | Pause/Resume | Skip | Stop
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val controls =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
 
-        val start = controlChip("▶", "Chạy chuỗi", accent = true) {
-            triggerStartFromOverlay()
-        }
-        val pauseResume = controlChip("❚❚", "Tạm dừng / Tiếp tục") {
-            val phase = latestSnapshot.phase
-            serviceScope.launch {
-                if (phase.canPause) {
-                    AppContainer.executionCoordinator.pause()
-                } else if (phase.canResume) {
-                    AppContainer.executionCoordinator.resume()
+        val start = controlChip("▶", "Chạy chuỗi", accent = true) { triggerStartFromOverlay() }
+        val pauseResume =
+            controlChip("❚❚", "Tạm dừng / Tiếp tục") {
+                val phase = latestSnapshot.phase
+                serviceScope.launch {
+                    if (phase.canPause) {
+                        AppContainer.executionCoordinator.pause()
+                    } else if (phase.canResume) {
+                        AppContainer.executionCoordinator.resume()
+                    }
                 }
             }
-        }
-        val skip = controlChip("⏭", "Bỏ qua 1 bước") {
-            serviceScope.launch {
-                AppContainer.executionCoordinator.skip()
+        val skip =
+            controlChip("⏭", "Bỏ qua 1 bước") {
+                serviceScope.launch { AppContainer.executionCoordinator.skip() }
             }
-        }
-        val stop = controlChip("■", "Dừng khẩn cấp", danger = true) {
-            serviceScope.launch {
-                AppContainer.executionCoordinator.stop("Đã dừng từ bảng nổi.")
+        val stop =
+            controlChip("■", "Dừng khẩn cấp", danger = true) {
+                serviceScope.launch {
+                    AppContainer.executionCoordinator.stop("Đã dừng từ bảng nổi.")
+                }
             }
-        }
 
         startBtn = start
         pauseResumeBtn = pauseResume
@@ -450,9 +513,7 @@ class OverlayService : Service() {
         stopBtn = stop
 
         val chipLp = { marginEndDp: Int ->
-            LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                marginEnd = dp(marginEndDp)
-            }
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(marginEndDp) }
         }
         controls.addView(start, chipLp(6))
         controls.addView(pauseResume, chipLp(6))
@@ -468,15 +529,22 @@ class OverlayService : Service() {
     private fun triggerStartFromOverlay() {
         val repo = AppContainer.rotationRepository
         val activeId = repo.activeRotationId.value
-        val rotation = repo.rotations.value.firstOrNull { it.id == activeId }
-            ?: repo.rotations.value.firstOrNull()
+        val rotation =
+            repo.rotations.value.firstOrNull { it.id == activeId }
+                ?: repo.rotations.value.firstOrNull()
         if (rotation == null) {
-            android.widget.Toast.makeText(this, "Hãy tạo và chọn chuỗi.", 0).show()
+            android.widget.Toast.makeText(
+                    this,
+                    "Hãy tạo và chọn chuỗi.",
+                    android.widget.Toast.LENGTH_SHORT,
+                )
+                .show()
             detailTextView?.text = "Chưa có chuỗi thao tác. Mở ứng dụng để tạo."
             return
         }
         val includeInsets = AppContainer.includeSystemInsets.value
-        val viewport = ViewportHelper.currentViewport(windowContext, includeSystemInsets = includeInsets)
+        val viewport =
+            ViewportHelper.currentViewport(windowContext, includeSystemInsets = includeInsets)
         val profile = AppContainer.calibrationRepository.getProfile(rotation.orientation)
 
         serviceScope.launch {
@@ -484,52 +552,61 @@ class OverlayService : Service() {
                 rotation = rotation,
                 viewport = viewport,
                 calibrationProfile = profile,
-                requireCalibrationMatch = true
+                requireCalibrationMatch = true,
             )
         }
     }
 
     private fun bindExecutionState(snapshot: ExecutionSnapshot) {
-        val phaseColor = when (snapshot.phase) {
-            ExecutionPhase.RUNNING -> Color.rgb(101, 230, 208)
-            ExecutionPhase.PAUSED -> Color.rgb(255, 193, 125)
-            ExecutionPhase.ERROR -> Color.rgb(255, 125, 135)
-            ExecutionPhase.COMPLETED -> Color.rgb(140, 215, 224)
-            else -> Color.rgb(174, 192, 208)
-        }
+        val phaseColor =
+            when (snapshot.phase) {
+                ExecutionPhase.RUNNING -> Color.rgb(101, 230, 208)
+                ExecutionPhase.PAUSED -> Color.rgb(255, 193, 125)
+                ExecutionPhase.ERROR -> Color.rgb(255, 125, 135)
+                ExecutionPhase.COMPLETED -> Color.rgb(140, 215, 224)
+                else -> Color.rgb(174, 192, 208)
+            }
 
-        val statusLabel = if (snapshot.totalSteps > 0 && snapshot.phase.isActive) {
-            "${snapshot.phase.displayName.uppercase()}  ·  ${snapshot.progressText}"
-        } else {
-            snapshot.phase.displayName.uppercase()
-        }
+        val statusLabel =
+            if (snapshot.totalSteps > 0 && snapshot.phase.isActive) {
+                "${snapshot.phase.displayName.uppercase()}  ·  ${snapshot.progressText}"
+            } else {
+                snapshot.phase.displayName.uppercase()
+            }
         compactControl?.apply {
             text = if (snapshot.phase.canPause) "Ⅱ" else "▶"
-            contentDescription = when {
-                snapshot.phase.canPause -> "Tạm dừng"
-                snapshot.phase.canResume -> "Tiếp tục"
-                else -> "Chạy chuỗi"
+            contentDescription =
+                when {
+                    snapshot.phase.canPause -> "Tạm dừng"
+                    snapshot.phase.canResume -> "Tiếp tục"
+                    else -> "Chạy chuỗi"
+                }
+            isEnabled =
+                snapshot.phase.canStart || snapshot.phase.canPause || snapshot.phase.canResume
+        }
+        statusTextView?.text =
+            if (snapshot.phase.isActive || snapshot.phase == ExecutionPhase.COMPLETED)
+                "${snapshot.loopText} · ${snapshot.phase.displayName}"
+            else statusLabel
+        statusTextView?.setTextColor(
+            if (AppPalette.dark) phaseColor else AppPalette.Accent.toArgb()
+        )
+
+        val activeName =
+            AppContainer.rotationRepository.let { repo ->
+                val id = repo.activeRotationId.value
+                repo.rotations.value.firstOrNull { it.id == id }?.name
             }
-            isEnabled = snapshot.phase.canStart || snapshot.phase.canPause || snapshot.phase.canResume
-        }
-        statusTextView?.text = if (snapshot.phase.isActive || snapshot.phase == ExecutionPhase.COMPLETED)
-            "${snapshot.loopText} · ${snapshot.phase.displayName}" else statusLabel
-        statusTextView?.setTextColor(if (AppPalette.dark) phaseColor else AppPalette.Accent.toArgb())
-
-        val activeName = AppContainer.rotationRepository.let { repo ->
-            val id = repo.activeRotationId.value
-            repo.rotations.value.firstOrNull { it.id == id }?.name
-        }
-        compactName?.text = if (snapshot.phase.isActive) snapshot.rotationName else activeName ?: "Chưa chọn"
-        if (snapshot.phase == ExecutionPhase.ERROR && isCollapsed) compactName?.text = "Lỗi · mở xem"
-        detailTextView?.text = when (snapshot.phase) {
-            ExecutionPhase.IDLE ->
-                if (activeName != null) "Đã chọn: $activeName" else "Chưa chọn chuỗi thao tác."
-            else -> snapshot.statusMessage
-        }
-
-        // Update minimized bubble dot color dynamically.
-        (bubbleDotView?.background as? GradientDrawable)?.setColor(phaseColor)
+        compactName?.text =
+            if (snapshot.phase.isActive) snapshot.rotationName else activeName ?: "Chưa chọn"
+        if (snapshot.phase == ExecutionPhase.ERROR && isCollapsed)
+            compactName?.text = "Lỗi · mở xem"
+        detailTextView?.text =
+            when (snapshot.phase) {
+                ExecutionPhase.IDLE ->
+                    if (activeName != null) "Đã chọn: $activeName" else "Chưa chọn chuỗi thao tác."
+                else -> snapshot.statusMessage
+            }
 
         // Update button enabled states and opacity.
         updateChipState(startBtn, snapshot.phase.canStart)
@@ -550,29 +627,32 @@ class OverlayService : Service() {
         description: String,
         accent: Boolean = false,
         danger: Boolean = false,
-        action: () -> Unit
+        action: () -> Unit,
     ): TextView {
-        val fillColor = when {
-            danger -> AppPalette.Danger.copy(.25f).toArgb()
-            accent -> AppPalette.Accent.copy(.24f).toArgb()
-            else -> AppPalette.PrimaryText.copy(.12f).toArgb()
-        }
+        val fillColor =
+            when {
+                danger -> AppPalette.Danger.copy(.25f).toArgb()
+                accent -> AppPalette.Accent.copy(.24f).toArgb()
+                else -> AppPalette.PrimaryText.copy(.12f).toArgb()
+            }
         return TextView(this).apply {
             text = label
             textSize = 14f
             setTextColor(AppPalette.PrimaryText.toArgb())
             gravity = Gravity.CENTER
             contentDescription = description
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(12).toFloat()
-                setColor(fillColor)
-                setStroke(dp(1), Color.argb(46, 255, 255, 255))
-            }
+            background =
+                GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(12).toFloat()
+                    setColor(fillColor)
+                    setStroke(dp(1), Color.argb(46, 255, 255, 255))
+                }
             isClickable = true
             isFocusable = false
             setOnClickListener {
-                if (AppPalette.style.haptic) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                if (AppPalette.style.haptic)
+                    performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                 action()
             }
         }
@@ -586,57 +666,69 @@ class OverlayService : Service() {
             setTextColor(AppPalette.PrimaryText.toArgb())
             gravity = Gravity.CENTER
             contentDescription = description
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.argb(100, 235, 245, 250))
-                setStroke(dp(1), Color.argb(48, 255, 255, 255))
-            }
+            background =
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.argb(100, 235, 245, 250))
+                    setStroke(dp(1), Color.argb(48, 255, 255, 255))
+                }
             elevation = dp(4).toFloat()
             isClickable = true
             isFocusable = false
             setOnClickListener {
-                if (AppPalette.style.haptic) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                if (AppPalette.style.haptic)
+                    performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                 action()
             }
         }
     }
 
     private fun createBubble(): View {
-        val bubble = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), 0, dp(6), 0)
-            background = glassBackground(true)
-            elevation = dp(8).toFloat()
-        }
-        val labels = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            contentDescription = "Mở bảng điều khiển hoặc kéo để di chuyển"
-            setOnClickListener { showOverlay(false) }
-        }
-        compactName = TextView(this).apply {
-            textSize = 13f
-            setTextColor(AppPalette.PrimaryText.toArgb())
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            labels.addView(this)
-        }
-        statusTextView = TextView(this).apply {
-            textSize = 11f
-            maxLines = 1
-            labels.addView(this)
-        }
-        bubble.addView(labels, LinearLayout.LayoutParams(0,-1,1f))
-        compactControl = controlChip("▶","Chạy") {
-            when {
-                latestSnapshot.phase.canStart -> triggerStartFromOverlay()
-                latestSnapshot.phase.canPause -> serviceScope.launch { AppContainer.executionCoordinator.pause() }
-                latestSnapshot.phase.canResume -> serviceScope.launch { AppContainer.executionCoordinator.resume() }
+        val bubble =
+            LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), 0, dp(6), 0)
+                background = glassBackground(true)
+                elevation = dp(8).toFloat()
             }
-        }.also { bubble.addView(it,dp(48),dp(48)) }
-        stopBtn = controlChip("■","Dừng khẩn cấp",danger = true) {
-            serviceScope.launch { AppContainer.executionCoordinator.stop() }
-        }.also { bubble.addView(it,dp(48),dp(48)) }
+        val labels =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                contentDescription = "Mở bảng điều khiển hoặc kéo để di chuyển"
+                setOnClickListener { showOverlay(false) }
+            }
+        compactName =
+            TextView(this).apply {
+                textSize = 13f
+                setTextColor(AppPalette.PrimaryText.toArgb())
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                labels.addView(this)
+            }
+        statusTextView =
+            TextView(this).apply {
+                textSize = 11f
+                maxLines = 1
+                labels.addView(this)
+            }
+        bubble.addView(labels, LinearLayout.LayoutParams(0, -1, 1f))
+        compactControl =
+            controlChip("▶", "Chạy") {
+                    when {
+                        latestSnapshot.phase.canStart -> triggerStartFromOverlay()
+                        latestSnapshot.phase.canPause ->
+                            serviceScope.launch { AppContainer.executionCoordinator.pause() }
+                        latestSnapshot.phase.canResume ->
+                            serviceScope.launch { AppContainer.executionCoordinator.resume() }
+                    }
+                }
+                .also { bubble.addView(it, dp(48), dp(48)) }
+        stopBtn =
+            controlChip("■", "Dừng khẩn cấp", danger = true) {
+                    serviceScope.launch { AppContainer.executionCoordinator.stop() }
+                }
+                .also { bubble.addView(it, dp(48), dp(48)) }
 
         var downRawX = 0f
         var downRawY = 0f
@@ -644,7 +736,7 @@ class OverlayService : Service() {
         var startY = 0
         var moved = false
 
-        labels.setOnTouchListener { _, event ->
+        labels.setOnTouchListener { touched, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
@@ -662,7 +754,7 @@ class OverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) labels.performClick()
+                    if (!moved) touched.performClick()
                     true
                 }
                 else -> true
@@ -678,7 +770,7 @@ class OverlayService : Service() {
         var startY = 0
         var moved = false
 
-        view.setOnTouchListener { _, event ->
+        view.setOnTouchListener { touched, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
@@ -695,7 +787,11 @@ class OverlayService : Service() {
                     if (moved) updatePosition(startX + dx.toInt(), startY + dy.toInt())
                     true
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> true
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) touched.performClick()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> true
                 else -> true
             }
         }
@@ -704,8 +800,20 @@ class OverlayService : Service() {
     private fun updatePosition(x: Int, y: Int) {
         val metrics = ViewportHelper.currentViewport(windowContext, true)
         val view = overlayView ?: return
-        currentX = x.coerceIn(metrics.insetLeftPx, (metrics.widthPx - metrics.insetRightPx - view.width).coerceAtLeast(metrics.insetLeftPx))
-        currentY = y.coerceIn(metrics.insetTopPx, (metrics.heightPx - metrics.insetBottomPx - view.height).coerceAtLeast(metrics.insetTopPx))
+        currentX =
+            x.coerceIn(
+                metrics.insetLeftPx,
+                (metrics.widthPx - metrics.insetRightPx - view.width).coerceAtLeast(
+                    metrics.insetLeftPx
+                ),
+            )
+        currentY =
+            y.coerceIn(
+                metrics.insetTopPx,
+                (metrics.heightPx - metrics.insetBottomPx - view.height).coerceAtLeast(
+                    metrics.insetTopPx
+                ),
+            )
         val params = view.layoutParams as? WindowManager.LayoutParams ?: return
         params.x = currentX
         params.y = currentY
@@ -716,21 +824,26 @@ class OverlayService : Service() {
         }
     }
 
-    private fun glassBackground(isBubble: Boolean) = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(AppPalette.SurfaceGlass.toArgb(), androidx.compose.ui.graphics.lerp(
-            AppPalette.SurfaceGlass, AppPalette.Accent, .07f).toArgb())
-    ).apply {
-        cornerRadius = dp(if (isBubble) 26 else 27).toFloat()
-        setStroke(dp(1), Color.argb(38, 255, 255, 255))
-    }
+    private fun glassBackground(isBubble: Boolean) =
+        GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    AppPalette.SurfaceGlass.toArgb(),
+                    androidx.compose.ui.graphics
+                        .lerp(AppPalette.SurfaceGlass, AppPalette.Accent, .07f)
+                        .toArgb(),
+                ),
+            )
+            .apply {
+                cornerRadius = dp(if (isBubble) 26 else 27).toFloat()
+                setStroke(dp(1), Color.argb(38, 255, 255, 255))
+            }
 
     private fun removeOverlay() {
         compactName = null
         compactControl = null
         statusTextView = null
         detailTextView = null
-        bubbleDotView = null
         startBtn = null
         pauseResumeBtn = null
         skipBtn = null
@@ -749,30 +862,27 @@ class OverlayService : Service() {
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Bảng điều khiển nổi",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Duy trì bảng điều khiển nổi theo yêu cầu của người dùng."
-            }
-            getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(channel)
-        }
+        val channel =
+            NotificationChannel(
+                    CHANNEL_ID,
+                    "Bảng điều khiển nổi",
+                    NotificationManager.IMPORTANCE_LOW,
+                )
+                .apply { description = "Duy trì bảng điều khiển nổi theo yêu cầu của người dùng." }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
         instance = null
         unregisterReceiver(screenOff)
         isRunning = false
         // Guarantee no execution continues headless after the overlay service is destroyed.
-        AppContainer.gestureDispatcher.cancelActive()
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
-            AppContainer.executionCoordinator.stop("Bảng nổi đã dừng; chuỗi thao tác đã ngắt an toàn.")
+            AppContainer.executionCoordinator.stop(
+                "Bảng nổi đã dừng; chuỗi thao tác đã ngắt an toàn."
+            )
         }
         serviceScope.cancel()
         removeOverlay()
@@ -787,20 +897,37 @@ class OverlayService : Service() {
         val running: kotlinx.coroutines.flow.StateFlow<Boolean> = live
         var isRunning: Boolean
             get() = live.value
-            private set(value) { live.value = value }
+            private set(value) {
+                live.value = value
+            }
 
         private var editing = false
+
         fun editorVisible(visible: Boolean) {
             editing = visible
-            instance?.let { service ->
+            instance?.get()?.let { service ->
                 if (service.owner == null && service.statusTextView != null) {
-                    if (visible) service.serviceScope.launch { AppContainer.executionCoordinator.stop("Đã mở trình sửa.") }
-                    service.overlayView?.visibility = if (visible) View.GONE else View.VISIBLE
+                    if (visible)
+                        service.serviceScope.launch {
+                            AppContainer.executionCoordinator.stop("Đã mở trình sửa.")
+                        }
+                    if (
+                        !visible &&
+                            (service.renderedStyle != AppPalette.style ||
+                                service.renderedDark != AppPalette.dark)
+                    ) {
+                        service.showOverlay(service.isCollapsed)
+                    } else
+                        service.overlayView?.visibility = if (visible) View.GONE else View.VISIBLE
                 }
             }
         }
-        private var instance: OverlayService? = null
-        fun allowed(v: com.artwidj.genshinmacro.domain.model.ViewportInfo) = instance?.permits(v) == true
+
+        private var instance: java.lang.ref.WeakReference<OverlayService>? = null
+
+        fun allowed(v: com.artwidj.genshinmacro.domain.model.ViewportInfo) =
+            instance?.get()?.permits(v) == true
+
         const val CALIBRATE = "calibrate"
         const val ACTION_COLLAPSE = "com.artwidj.genshinmacro.action.COLLAPSE"
         const val ACTION_STOP = "com.artwidj.genshinmacro.action.STOP"
