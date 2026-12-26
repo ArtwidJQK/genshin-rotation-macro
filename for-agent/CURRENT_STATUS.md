@@ -1,3 +1,31 @@
+## Active redesign — v0.4 Elegant Rotation Builder
+
+**User-approved direction:** See [PRODUCT_UX_SPEC_v0.4.md](../docs/PRODUCT_UX_SPEC_v0.4.md).  
+**Status:** Product decisions captured; implementation NOT STARTED / NOT VERIFIED.  
+**Working branch:** redesign/v0.4-elegant-builder  
+**Base:** main at 56fbfb164bcfe402069ceb4ae72a19ab7a34b7c1
+
+The user reports that the current app is functionally usable but does not match the intended UX. The current calibration screen is a simulated aspect-ratio pad; the user requires real-screen overlay calibration. The current RotationStep model is single-action-per-step and cannot represent multiple actions or parallel groups.
+
+Approved scope:
+- Hybrid rotation/step/action builder with exact editing, stable IDs, reorder, duplicate, delete, Undo/Redo and safe drafts.
+- Real-screen full-screen touch-capture calibration overlay; numbered markers; free placement and step assignment; marker reassignment; drag and numeric X/Y editing; all markers visible/manageable; Done/Cancel.
+- Sequential, parallel and mixed action groups; TAP, HOLD, SWIPE/DRAG, joystick path and DELAY.
+- Fixed N or infinite rotation loops with inter-loop delay and compact loop progress.
+- Compact Glass floating controller stays compact by default.
+- Elegant Liquid Glass visual system: spacious, layered, restrained pastel accents, careful motion and curated personalization.
+- Preserve all privacy/safety boundaries and P1 touch-pass-through outside Calibration.
+
+Important implementation constraints:
+- Current v1 JSON contains one action per step. Add a v2 schema and lossless v1 migration; do not discard existing user rotations.
+- Parallel actions must compile into coordinated multi-stroke gestures where supported. Do not fake concurrency with independent dispatch calls.
+- Calibration intentionally captures touch only while its explicit full-screen mode is active. It must not read screen content, screenshots, OCR, UI trees or game process state.
+- Do not reintroduce FLAG_BLUR_BEHIND or setBlurBehindRadius; this caused broad blur on vivo X200s.
+- Hide/reposition the GRM bubble during calibration and prevent it from covering navigation or editor controls.
+- Device acceptance on vivo X200s is required; CI alone is not device proof.
+
+Next implementation order: V0.4-A data model/schema migration and unit tests; V0.4-B builder; V0.4-C real-screen calibration; V0.4-D gesture compiler/loops; V0.4-E design system and motion; V0.4-F device acceptance. See the product spec for full requirements.
+
 # Current Project Status
 
 **Last updated:** 2026-12-24  
