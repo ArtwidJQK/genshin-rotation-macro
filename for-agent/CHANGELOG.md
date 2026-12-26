@@ -2,7 +2,7 @@
 - Named step capture, pinned step selector, multiple TAP/HOLD actions within a step, sequential or simultaneous group creation, repeat per sequential action, optional start offsets in simultaneous groups (0–5000ms), explicit group conversion and animated marker selection.
 - Schema v3 with v1/v2 read and migration backup; Mavuika sample import (16 steps, 17 actions), non-overwriting.
 - Ocean-blue palette, animated atmospheric background with horizon silhouettes and virtual drizzle, gradient glass surfaces and press animation. No added permissions, no true 3D/weather engine.
-- CI/device validation pending.
+- Build #52 SUCCESS, 48/48 tests passed, Android debug APK built on 908611b. [APK ZIP](https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/52017289580/artifacts/17938353208). Physical device acceptance pending.
 
 ## 2026-12-27 — v0.4.1 build evidence
 - Build #49 SUCCESS: 42/42 JVM tests including quick placement repeated-coordinate regression, Android compile and debug APK packaging. [APK ZIP](https://github.com/ArtwidJQK/genshin-rotation-macro/actions/runs/52004401621/artifacts/17932953952) from 256593e; physical UX acceptance pending.
