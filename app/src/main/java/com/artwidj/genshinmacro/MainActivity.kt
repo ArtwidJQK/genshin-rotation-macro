@@ -1,5 +1,6 @@
 package com.artwidj.genshinmacro
 
+import com.artwidj.genshinmacro.data.Draft
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -128,17 +129,14 @@ class MainActivity : ComponentActivity() {
                             onBack = { route = AppRoute.Dashboard }
                         )
 
-                        is AppRoute.RotationEditor -> RotationEditorScreen(
-                            initialRotation = current.rotation,
-                            pickedPoint = pickedPoint,
-                            onClearPickedPoint = { pickedPoint = null },
-                            onOpenCalibrationPicker = { draft ->
-                                editingTarget = draft
-                                route = AppRoute.Calibration(returnToEditor = true)
-                            },
-                            onSave = { AppContainer.rotationRepository.save(it) },
-                            onBack = { route = AppRoute.RotationList }
-                        )
+                        is AppRoute.RotationEditor -> {
+                            val draft = remember(current.rotation?.id) {
+                                Draft(this, current.rotation).also { Draft.active = it }
+                            }
+                            RotationEditorScreen(draft, {
+                                route = AppRoute.Calibration(true)
+                            }) { route = AppRoute.RotationList }
+                        }
 
                         is AppRoute.Calibration -> CalibrationScreen(
                             currentViewport = currentViewport,

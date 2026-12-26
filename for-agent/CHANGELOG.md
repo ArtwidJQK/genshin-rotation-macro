@@ -191,3 +191,4 @@
 - Added technical specification, roadmap and test plan.
 - These commits establish project structure only; they do not establish a successful build or device compatibility.
 - V0.4-A Reject coercive migration and trailing input, sync backups and test interrupted writes. Device acceptance pending.
+- V0.4-B Add hierarchical builder, timing view and recoverable draft history. Device acceptance pending.

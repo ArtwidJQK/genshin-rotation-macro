@@ -1,512 +1,276 @@
 package com.artwidj.genshinmacro.ui.editor
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.artwidj.genshinmacro.domain.engine.GestureCommand
-import com.artwidj.genshinmacro.domain.model.ActionType
-import com.artwidj.genshinmacro.domain.model.LoopSettings
-import com.artwidj.genshinmacro.domain.model.SimpleAction
-import com.artwidj.genshinmacro.domain.model.NormalizedPoint
-import com.artwidj.genshinmacro.domain.model.Rotation
-import com.artwidj.genshinmacro.domain.model.RotationStep
-import com.artwidj.genshinmacro.domain.model.ScreenOrientation
-import com.artwidj.genshinmacro.domain.storage.StorageResult
-import com.artwidj.genshinmacro.ui.components.AmbientBackground
-import com.artwidj.genshinmacro.ui.components.GlassCard
-import com.artwidj.genshinmacro.ui.components.GlassPrimaryButton
-import com.artwidj.genshinmacro.ui.components.ScreenHeader
+import com.artwidj.genshinmacro.data.*
+import com.artwidj.genshinmacro.di.AppContainer
+import com.artwidj.genshinmacro.domain.model.*
+import com.artwidj.genshinmacro.ui.components.*
 import com.artwidj.genshinmacro.ui.theme.AppPalette
-import java.util.Locale
-import java.util.UUID
 
 @Composable
-fun RotationEditorScreen(
-    initialRotation: Rotation?,
-    pickedPoint: NormalizedPoint?,
-    onClearPickedPoint: () -> Unit,
-    onOpenCalibrationPicker: (Rotation) -> Unit,
-    onSave: (Rotation) -> StorageResult<Rotation>,
-    onBack: () -> Unit
-) {
-    var name by remember(initialRotation?.id) { mutableStateOf(initialRotation?.name ?: "") }
-    var description by remember(initialRotation?.id) { mutableStateOf(initialRotation?.description ?: "") }
-    var orientation by remember(initialRotation?.id) {
-        mutableStateOf(initialRotation?.orientation ?: ScreenOrientation.LANDSCAPE)
-    }
-    val steps = remember(initialRotation?.id) {
-        mutableStateListOf<RotationStep>().apply {
-            addAll(initialRotation?.steps ?: emptyList())
+fun Tools(content: @Composable RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), content = content)
+}
+
+@Composable
+fun Tool(label: String, enabled: Boolean = true, selected: Boolean = false, click: () -> Unit) {
+    if (selected) FilledTonalButton(onClick = click, enabled = enabled) { Text(label) }
+    else TextButton(onClick = click, enabled = enabled) { Text(label) }
+}
+
+@Composable
+private fun <T> Arrange(list: List<T>, index: Int, clone: () -> T, change: (List<T>) -> Unit) {
+    Tool("Lên", index > 0) { change(list.move(index, index - 1)) }
+    Tool("Xuống", index < list.lastIndex) { change(list.move(index, index + 1)) }
+    Tool("Sao") { change(list.toMutableList().apply { add(index + 1, clone()) }) }
+    Tool("Xóa") { change(list.filterIndexed { i, _ -> i != index }) }
+}
+
+@Composable
+private fun Field(label: String, value: Any, numeric: Boolean = false, valid: (String) -> Boolean) {
+    var raw by rememberSaveable { mutableStateOf(value.toString()) }
+    var accepted by remember { mutableStateOf(value.toString()) }
+    var error by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(value) {
+        if (accepted != value.toString()) {
+            raw = value.toString()
+            accepted = raw
+            error = false
         }
     }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var editingStep by remember { mutableStateOf<Pair<Int?, RotationStep>?>(null) }
+    OutlinedTextField(raw, {
+        raw = it
+        error = !valid(it)
+        if (!error) accepted = it
+    }, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true, isError = error,
+        keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text))
+    if (error) Text("Không hợp lệ · đang giữ $value", color = AppPalette.Danger)
+}
 
-    val draftRotation = Rotation(
-        id = initialRotation?.id ?: UUID.randomUUID().toString(),
-        name = name,
-        description = description,
-        orientation = orientation,
-        steps = steps.toList(),
-        loop = initialRotation?.loop ?: LoopSettings()
-    )
-
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = AppPalette.Accent,
-        unfocusedBorderColor = AppPalette.BorderGlass,
-        focusedTextColor = AppPalette.PrimaryText,
-        unfocusedTextColor = AppPalette.PrimaryText,
-        focusedLabelColor = AppPalette.Accent,
-        unfocusedLabelColor = AppPalette.SecondaryText
-    )
-
-    AmbientBackground(glowAlpha = 0.09f) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            ScreenHeader(
-                title = if (initialRotation == null) "Tạo chuỗi mới" else "Sửa chuỗi",
-                subtitle = "${steps.size} bước",
-                onBack = onBack
-            )
-
-            if (!errorMessage.isNullOrBlank()) {
-                GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12) {
-                    Text(errorMessage!!, color = AppPalette.Danger, fontSize = 12.sp)
+@Composable
+fun RotationEditorScreen(draft: Draft, calibrate: () -> Unit, back: () -> Unit) {
+    val r = draft.value
+    var stepId by rememberSaveable { mutableStateOf<String?>(null) }
+    var actionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var timeline by rememberSaveable { mutableStateOf(false) }
+    val step = r.steps.find { it.id == stepId }
+    val group = step?.groups?.find { g -> g.actions.any { it.id == actionId } }
+    val action = group?.actions?.find { it.id == actionId }
+    fun up() {
+        if (action != null) actionId = null else if (step != null) stepId = null else back()
+    }
+    BackHandler { up() }
+    LaunchedEffect(draft.closed) { if (draft.closed) back() }
+    fun steps(list: List<RotationStep>) = draft.update(r.copy(steps = list))
+    fun update(s: RotationStep) = steps(r.steps.map { if (it.id == s.id) s else it })
+    val profiles by AppContainer.calibrationRepository.profiles.collectAsState()
+    val insets by AppContainer.includeSystemInsets.collectAsState()
+    val viewport = ViewportHelper.currentViewport(LocalContext.current, insets)
+    val check = CalibrationValidator.validate(profiles[r.orientation], r.orientation, viewport)
+    AmbientBackground {
+        Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
+            Tools {
+                Tool("Trở lại") { up() }
+                Tool("Hoàn tác", draft.canUndo) { draft.undo() }
+                Tool("Làm lại", draft.canRedo) { draft.redo() }
+                if (step == null) {
+                    Tool("Xong", selected = true) { draft.finish(true) }
+                    Tool("Hủy nháp") { draft.finish(false) }
                 }
             }
-
-            if (pickedPoint != null) {
-                GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            "Tọa độ vừa chọn: (${fmt(pickedPoint.x)}, ${fmt(pickedPoint.y)})",
-                            color = AppPalette.Accent,
-                            fontSize = 12.sp
-                        )
-                        Text(
-                            "Bỏ",
-                            color = AppPalette.SecondaryText,
-                            fontSize = 12.sp,
-                            modifier = Modifier.clickable(onClick = onClearPickedPoint)
-                        )
-                    }
-                }
-            }
-
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Tên chuỗi thao tác") },
-                        singleLine = true,
-                        colors = fieldColors,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = description,
-                        onValueChange = { description = it },
-                        label = { Text("Ghi chú (không bắt buộc)") },
-                        maxLines = 2,
-                        colors = fieldColors,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ScreenOrientation.entries.forEach { option ->
-                            val selected = orientation == option
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(
-                                        if (selected) AppPalette.Accent.copy(alpha = 0.2f)
-                                        else Color.White.copy(alpha = 0.05f)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (selected) AppPalette.Accent else AppPalette.BorderGlass,
-                                        RoundedCornerShape(14.dp)
-                                    )
-                                    .clickable { orientation = option }
-                                    .padding(vertical = 11.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    "Hướng ${option.displayName}",
-                                    color = if (selected) AppPalette.Accent else AppPalette.PrimaryText,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
+            Text(draft.message, color = AppPalette.Info, style = MaterialTheme.typography.labelMedium)
+            key(step?.id, action?.id) {
+                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(vertical = 12.dp)) {
+                    if (step == null) {
+                        item {
+                            Text("Biên tập chuỗi", style = MaterialTheme.typography.headlineMedium)
+                            Text("${r.steps.size} bước  ·  ${r.estimate}", color = AppPalette.Accent)
+                            Field("Tên chuỗi", r.name) {
+                                (it.isNotBlank() && it.length <= 80).also { ok -> if (ok) draft.update(r.copy(name = it)) }
                             }
-                        }
-                    }
-                }
-            }
-
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            "Các bước (${steps.size})",
-                            color = AppPalette.PrimaryText,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            "Mở hiệu chỉnh ›",
-                            color = AppPalette.Accent,
-                            fontSize = 12.sp,
-                            modifier = Modifier.clickable { onOpenCalibrationPicker(draftRotation) }
-                        )
-                    }
-
-                    if (steps.isEmpty()) {
-                        Text(
-                            "Chưa có bước nào. Chạm '＋ Thêm bước' bên dưới.",
-                            color = AppPalette.SecondaryText,
-                            fontSize = 12.sp
-                        )
-                    } else {
-                        steps.forEachIndexed { index, step ->
-                            val simple = step.asSimple()
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color.White.copy(alpha = 0.045f))
-                                    .border(1.dp, AppPalette.BorderGlass, RoundedCornerShape(14.dp))
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        "#${index + 1} · ${step.label}",
-                                        color = AppPalette.PrimaryText,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        simple?.actionType?.name ?: "NHÓM",
-                                        color = if (simple?.actionType == ActionType.HOLD) AppPalette.Info else AppPalette.Accent,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
+                            Field("Mô tả", r.description) {
+                                (it.length <= 240).also { ok -> if (ok) draft.update(r.copy(description = it)) }
+                            }
+                            Tools {
+                                ScreenOrientation.entries.forEach {
+                                    Tool(it.displayName, selected = r.orientation == it) { draft.update(r.copy(orientation = it)) }
                                 }
-                                Text(
-                                    if (simple == null) {
-                                        "${step.groups.size} nhóm · ${step.groups.sumOf { it.actions.size }} thao tác (chưa sửa được ở đây)"
-                                    } else {
-                                        "Tọa độ (${fmt(simple.point.x)}, ${fmt(simple.point.y)})" +
-                                            (if (simple.actionType == ActionType.HOLD) " · Giữ ${simple.holdDurationMs} ms" else "") +
-                                            " · Chờ ${simple.delayAfterMs} ms"
-                                    },
-                                    color = AppPalette.SecondaryText,
-                                    fontSize = 11.sp
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    StepAction("↑", enabled = index > 0) {
-                                        val moved = steps.removeAt(index)
-                                        steps.add(index - 1, moved)
+                                Tool("Đặt điểm trên màn hình") { calibrate() }
+                            }
+                            Text(check.message, color = if (check.isValid) AppPalette.Info else AppPalette.Warning)
+                        }
+                        item {
+                            GlassCard {
+                                val loop = r.loop
+                                Tools {
+                                    LoopMode.entries.forEach {
+                                        Tool(if (it == LoopMode.FIXED) "Số vòng" else "Vô hạn", selected = it == loop.mode) {
+                                            draft.update(r.copy(loop = loop.copy(mode = it)))
+                                        }
                                     }
-                                    StepAction("↓", enabled = index < steps.lastIndex) {
-                                        val moved = steps.removeAt(index)
-                                        steps.add(index + 1, moved)
-                                    }
-                                    StepAction("Sửa", enabled = simple != null) {
-                                        editingStep = index to step
-                                    }
-                                    StepAction("Xóa", enabled = true, color = AppPalette.Danger) {
-                                        steps.removeAt(index)
-                                    }
+                                }
+                                if (loop.mode == LoopMode.FIXED) Field("Vòng · 1–9999", loop.count, true) { raw ->
+                                    raw.toIntOrNull()?.takeIf { it in 1..9999 }?.let {
+                                        draft.update(r.copy(loop = loop.copy(count = it)))
+                                    } != null
+                                }
+                                Field("Nghỉ giữa vòng · 0–600000 ms", loop.intervalMs, true) { raw ->
+                                    raw.toLongOrNull()?.takeIf { it in 0..600000L }?.let {
+                                        draft.update(r.copy(loop = loop.copy(intervalMs = it)))
+                                    } != null
                                 }
                             }
                         }
-                    }
-
-                    GlassPrimaryButton(
-                        text = "＋ Thêm bước",
-                        onClick = {
-                            val defaultPoint = pickedPoint ?: NormalizedPoint(0.5f, 0.5f)
-                            editingStep = null to RotationStep.single(
-                                label = "Bước ${steps.size + 1}",
-                                actionType = ActionType.TAP,
-                                point = defaultPoint,
-                                holdDurationMs = 500L,
-                                delayAfterMs = 350L
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            GlassPrimaryButton(
-                text = "Lưu chuỗi thao tác",
-                highlighted = true,
-                onClick = {
-                    val errors = draftRotation.validateForSave()
-                    if (errors.isNotEmpty()) {
-                        errorMessage = errors.first()
-                        return@GlassPrimaryButton
-                    }
-                    when (val result = onSave(draftRotation)) {
-                        is StorageResult.Success -> {
-                            onClearPickedPoint()
-                            onBack()
+                        item {
+                            Tool("+ Thêm bước", r.steps.size < Rotation.MAX_STEPS, true) {
+                                val s = RotationStep(label = "Bước ${r.steps.size + 1}", groups = listOf(newGroup()))
+                                steps(r.steps + s)
+                                stepId = s.id
+                                actionId = null
+                            }
+                            if (r.steps.isEmpty()) Text("Thêm bước đầu tiên hoặc đặt điểm tự do.")
                         }
-                        is StorageResult.Error -> errorMessage = result.message
+                        itemsIndexed(r.steps, key = { _, s -> s.id }) { i, s ->
+                            Column(Modifier.animateItem().fillMaxWidth()) {
+                                Text("${i+1}   ${s.label}", style = MaterialTheme.typography.titleMedium)
+                                Text("${s.ms} ms  ·  " + s.groups.joinToString(" → ") { g ->
+                                    g.actions.joinToString(if (g.mode == ExecutionMode.PARALLEL) " + " else " › ") { it.kind.name }
+                                }, color = AppPalette.SecondaryText, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Tools {
+                                    Tool("Sửa") { stepId = s.id; actionId = null }
+                                    Arrange(r.steps, i, s::withFreshIds, ::steps)
+                                }
+                                HorizontalDivider()
+                            }
+                        }
+                    } else if (action == null || group == null) {
+                        item {
+                            Field("Tên bước", step.label) {
+                                (it.isNotBlank() && it.length <= 60).also { ok -> if (ok) update(step.copy(label = it)) }
+                            }
+                            Tools {
+                                Tool("+ Nhóm") { update(step.copy(groups = step.groups + newGroup())) }
+                                Tool(if (timeline) "Danh sách" else "Dòng thời gian") { timeline = !timeline }
+                            }
+                            Text("Các nhóm nối tiếp  ·  ≈ ${step.ms} ms", color = AppPalette.Info)
+                        }
+                        var elapsed = 0L
+                        step.groups.forEachIndexed { gi, g ->
+                            fun groups(gs: List<ActionGroup>) {
+                                if (gs.isEmpty()) { steps(r.steps - step); stepId = null }
+                                else update(step.copy(groups = gs))
+                            }
+                            fun set(next: ActionGroup) = groups(step.groups.replace(gi, next))
+                            val parallel = g.mode == ExecutionMode.PARALLEL
+                            item(key = "group-" + g.id) {
+                                GlassCard(Modifier.animateItem(), 12) {
+                                    Text("Nhóm ${gi+1}  ·  ${g.ms} ms", style = MaterialTheme.typography.titleMedium)
+                                    Tools {
+                                        Tool("Nối tiếp", selected = !parallel) { set(g.copy(mode = ExecutionMode.SEQUENTIAL)) }
+                                        Tool("Đồng thời", selected = parallel) { set(g.copy(mode = ExecutionMode.PARALLEL)) }
+                                    }
+                                    Tools {
+                                        Tool("+ Tác vụ") { set(g.copy(actions = g.actions + newGroup().actions)) }
+                                        Arrange(step.groups, gi, g::cloneGroup, ::groups)
+                                    }
+                                }
+                            }
+                            g.actions.forEachIndexed { ai, a ->
+                                val start = elapsed
+                                item(key = "action-" + a.id) {
+                                    Column(Modifier.animateItem().padding(start = 12.dp)) {
+                                        Text("${if (parallel) "∥" else ai+1}   ${a.kind}  ·  ${a.ms} ms  +  ${a.delayAfterMs} ms")
+                                        if (timeline) {
+                                            Text("$start → ${start+a.ms} ms", color = AppPalette.Info)
+                                            Row(Modifier.fillMaxWidth()) {
+                                                if (start > 0) Spacer(Modifier.weight(start.toFloat()))
+                                                Box(Modifier.weight(a.ms.toFloat()).height(6.dp).background(AppPalette.Accent))
+                                                val rest = step.ms - start - a.ms
+                                                if (rest > 0) Spacer(Modifier.weight(rest.toFloat()))
+                                            }
+                                        }
+                                        Tools {
+                                            Tool("Sửa") { actionId = a.id }
+                                            Arrange(g.actions, ai, { a.withId(freshId()) }) {
+                                                if (it.isEmpty()) groups(step.groups - g) else set(g.copy(actions = it))
+                                            }
+                                        }
+                                    }
+                                }
+                                if (!parallel) elapsed += a.ms + a.delayAfterMs
+                            }
+                            if (parallel) elapsed += g.ms
+                        }
+                    } else item {
+                        ActionFields(action, group.mode == ExecutionMode.PARALLEL) { next ->
+                            update(step.copy(groups = step.groups.map { g ->
+                                if (g.id != group.id) g else g.copy(actions = g.actions.map { if (it.id == next.id) next else it })
+                            }))
+                        }
                     }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-
-    editingStep?.let { (index, seed) ->
-        StepEditDialog(
-            initial = seed,
-            pickedPoint = pickedPoint,
-            onDismiss = { editingStep = null },
-            onConfirm = { updated ->
-                if (index == null) {
-                    steps.add(updated)
-                } else if (index in steps.indices) {
-                    steps[index] = updated
                 }
-                errorMessage = null
-                editingStep = null
             }
-        )
+        }
     }
 }
 
 @Composable
-private fun StepEditDialog(
-    initial: RotationStep,
-    pickedPoint: NormalizedPoint?,
-    onDismiss: () -> Unit,
-    onConfirm: (RotationStep) -> Unit
-) {
-    // The dialog is only opened for simple steps.
-    val seed = remember(initial) { requireNotNull(initial.asSimple()) }
-    var label by remember { mutableStateOf(initial.label) }
-    var actionType by remember { mutableStateOf(seed.actionType) }
-    var xText by remember { mutableStateOf(seed.point.x.toString()) }
-    var yText by remember { mutableStateOf(seed.point.y.toString()) }
-    var holdText by remember { mutableStateOf(seed.holdDurationMs.toString()) }
-    var delayText by remember { mutableStateOf(seed.delayAfterMs.toString()) }
-    var validationError by remember { mutableStateOf<String?>(null) }
-
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = AppPalette.Accent,
-        unfocusedBorderColor = AppPalette.BorderGlass,
-        focusedTextColor = AppPalette.PrimaryText,
-        unfocusedTextColor = AppPalette.PrimaryText,
-        focusedLabelColor = AppPalette.Accent,
-        unfocusedLabelColor = AppPalette.SecondaryText
-    )
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Color(0xFF152030),
-        title = { Text("Cấu hình bước", color = AppPalette.PrimaryText) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it },
-                    label = { Text("Tên bước") },
-                    singleLine = true,
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionType.entries.forEach { option ->
-                        val selected = actionType == option
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) AppPalette.Accent.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.05f))
-                                .border(1.dp, if (selected) AppPalette.Accent else AppPalette.BorderGlass, RoundedCornerShape(12.dp))
-                                .clickable { actionType = option }
-                                .padding(vertical = 9.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(option.name, color = if (selected) AppPalette.Accent else AppPalette.PrimaryText, fontSize = 12.sp)
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = xText,
-                        onValueChange = { xText = it },
-                        label = { Text("X (0–1)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        colors = fieldColors,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = yText,
-                        onValueChange = { yText = it },
-                        label = { Text("Y (0–1)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        colors = fieldColors,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                if (pickedPoint != null) {
-                    Text(
-                        "Áp dụng tọa độ vừa chọn (${fmt(pickedPoint.x)}, ${fmt(pickedPoint.y)})",
-                        color = AppPalette.Accent,
-                        fontSize = 11.sp,
-                        modifier = Modifier.clickable {
-                            xText = pickedPoint.x.toString()
-                            yText = pickedPoint.y.toString()
-                        }
-                    )
-                }
-                if (actionType == ActionType.HOLD) {
-                    OutlinedTextField(
-                        value = holdText,
-                        onValueChange = { holdText = it },
-                        label = { Text("Thời lượng HOLD (ms, ${GestureCommand.MIN_HOLD_DURATION_MS}–${GestureCommand.MAX_HOLD_DURATION_MS})") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = fieldColors,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                OutlinedTextField(
-                    value = delayText,
-                    onValueChange = { delayText = it },
-                    label = { Text("Độ trễ sau bước (ms, 0–${RotationStep.MAX_DELAY_MS})") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (validationError != null) {
-                    Text(validationError!!, color = AppPalette.Danger, fontSize = 12.sp)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val x = xText.replace(',', '.').toFloatOrNull()
-                val y = yText.replace(',', '.').toFloatOrNull()
-                val hold = holdText.toLongOrNull() ?: 0L
-                val delay = delayText.toLongOrNull()
-                if (x == null || y == null) {
-                    validationError = "Tọa độ X/Y phải là số hợp lệ từ 0.0 đến 1.0."
-                    return@TextButton
-                }
-                if (delay == null) {
-                    validationError = "Độ trễ phải là số nguyên ms."
-                    return@TextButton
-                }
-                val candidate = initial.withSimple(
-                    label = label.trim(),
-                    simple = SimpleAction(
-                        actionType = actionType,
-                        point = NormalizedPoint(x, y),
-                        holdDurationMs = if (actionType == ActionType.HOLD) hold else holdText.toLongOrNull() ?: seed.holdDurationMs,
-                        delayAfterMs = delay
-                    )
-                )
-                val errors = candidate.validate()
-                if (errors.isNotEmpty()) {
-                    validationError = errors.first()
-                } else {
-                    onConfirm(candidate)
-                }
-            }) {
-                Text("Xác nhận", color = AppPalette.Accent)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Hủy", color = AppPalette.SecondaryText)
+fun ActionFields(a: RotationAction, parallel: Boolean, change: (RotationAction) -> Unit) {
+    fun apply(next: RotationAction): Boolean {
+        if (next.validate().isNotEmpty()) return false
+        change(next)
+        return true
+    }
+    Text("Tác vụ  ·  ${a.kind}", style = MaterialTheme.typography.titleLarge)
+    Tools {
+        Kind.entries.forEach { k ->
+            Tool(k.name, !(parallel && k == Kind.DELAY), k == a.kind) {
+                val next = a.edit(k)
+                if (!apply(next)) apply(a.edit(k, duration = 500))
             }
         }
-    )
+    }
+    key(a.kind) {
+        if (a !is RotationAction.Tap) Field("Thời lượng (ms)", a.ms, true) { raw ->
+            raw.toLongOrNull()?.let { apply(a.edit(duration = it)) } == true
+        }
+        if (!parallel && a !is RotationAction.Delay) Field("Nghỉ sau · 0–60000 ms", a.delayAfterMs, true) { raw ->
+            raw.toLongOrNull()?.let { apply(a.edit(after = it)) } == true
+        }
+        if (a is RotationAction.Joystick) Tools {
+            listOf("↑","↗","→","↘","↓","↙","←","↖").forEachIndexed { i, direction ->
+                val theta = i * Math.PI / 4
+                val target = NormalizedPoint((a.center.x + .12f * kotlin.math.sin(theta).toFloat()).coerceIn(0f,1f),
+                    (a.center.y - .12f * kotlin.math.cos(theta).toFloat()).coerceIn(0f,1f))
+                Tool(direction, target != a.center) { apply(a.copy(target = target)) }
+            }
+        }
+        a.points.forEachIndexed { i, p ->
+            Text("Điểm ${i+1}  ·  0–1", color = AppPalette.Info)
+            listOf("X" to p.x, "Y" to p.y).forEach { (axis, value) ->
+                Field(axis, value, true) { raw ->
+                    raw.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..1.0 }?.let {
+                        val q = if (axis == "X") p.copy(x = it.toFloat()) else p.copy(y = it.toFloat())
+                        apply(a.edit(path = a.points.replace(i, q)))
+                    } == true
+                }
+            }
+        }
+        if (a is RotationAction.Swipe || a is RotationAction.Drag) Tools {
+            Tool("+ Điểm", a.points.size < 100) { apply(a.edit(path = a.points + a.points.last())) }
+            Tool("Bỏ điểm cuối", a.points.size > 2) { apply(a.edit(path = a.points.dropLast(1))) }
+        }
+    }
 }
-
-@Composable
-private fun StepAction(
-    text: String,
-    enabled: Boolean,
-    color: Color = AppPalette.Accent,
-    onClick: () -> Unit
-) {
-    Text(
-        text = text,
-        color = if (enabled) color else AppPalette.SecondaryText.copy(alpha = 0.4f),
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color.White.copy(alpha = if (enabled) 0.06f else 0.02f))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-    )
-}
-
-private fun fmt(value: Float): String = String.format(Locale.US, "%.3f", value)
