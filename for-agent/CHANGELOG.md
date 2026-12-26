@@ -1,3 +1,12 @@
+## 2026-12-27 — V0.4-A: schema v2, v1 migration, safer storage
+
+- v2 model: steps hold ordered action groups (SEQUENTIAL/PARALLEL); actions TAP, HOLD, SWIPE, DRAG, JOYSTICK, DELAY; stable IDs; rotation loop settings.
+- Codec writes v2 with strict field checks and migrates v1 with deterministic group/action IDs. A TAP's unused v1 `holdDurationMs` is dropped.
+- Storage: backup before upgrading v1; no overwrite while a required backup is missing; atomic replace (previously delete-then-rename).
+- Editor preserves loop settings; complex steps are shown but not editable yet. The runner rejects complex steps and loops until V0.4-D.
+- Verification: 16/16 JVM tests (SchemaV2, RotationStorage, CalibrationModels) with kotlinc 2.0.21 and Android org.json, plus a temporary engine smoke check. ExecutionCoordinatorTest, Gradle build, Compose compile, CI and device: NOT RUN.
+- Deferred: calibration marker model (V0.4-C), Undo/Redo (V0.4-B).
+
 ## 2026-12-27 — v0.4 product direction approved; redesign branch and specification created
 
 - User clarified that the current app's main failure is product UX, not merely a few defects: the simulated coordinate pad is not acceptable; calibration must happen directly over the real foreground app.

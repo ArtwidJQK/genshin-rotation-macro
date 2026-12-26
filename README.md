@@ -15,6 +15,8 @@ Local-first Android application (Kotlin + Jetpack Compose) for authoring, calibr
 - **P6 — vivo X200s Device Hardening:** SOURCE HARDENED (in-app checklist, lifecycle cleanup, orientation clamping) — physical device test matrix pending
 - **P7 — Release Readiness:** SOURCE CONFIGURED (versioning, ProGuard rules, env-var signing config, optional unsigned release build, [release guide](docs/RELEASE_GUIDE.md)) — final release approval pending
 
+**v0.4 (in progress):** V0.4-A data model and migration implemented; CI and device verification pending.
+
 ## Hard safety & privacy boundaries
 
 - No game-process memory access.

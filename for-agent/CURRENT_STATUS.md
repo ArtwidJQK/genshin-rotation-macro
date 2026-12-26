@@ -28,10 +28,18 @@ Next implementation order: V0.4-A data model/schema migration and unit tests; V0
 
 # Current Project Status
 
-**Last updated:** 2026-12-24  
+**Last updated:** 2026-12-27  
 **Repository:** https://github.com/ArtwidJQK/genshin-rotation-macro  
 **App version:** `0.2.0` (`versionCode = 2`)  
 **Current phase:** P0 & P1 COMPLETE (USER CONFIRMED); P2–P7 SOURCE IMPLEMENTED / UNIT TESTED / BUILD VERIFIED — **awaiting vivo X200s device testing**
+
+## V0.4-A (branch `redesign/v0.4-elegant-builder`)
+
+- IMPLEMENTED: schema v2, v1 migration, loop/group validation, safer storage.
+- TESTS: 16/16 JVM (SchemaV2 8, RotationStorage 5, CalibrationModels 3). ExecutionCoordinatorTest NOT RUN.
+- BUILD / CI / DEVICE: NOT RUN.
+- Next: run the Android Build workflow on this branch, then V0.4-B.
+- Before installing a new debug APK, export rotations: CI debug signing may differ, forcing an uninstall.
 
 ## Milestone status summary
 
