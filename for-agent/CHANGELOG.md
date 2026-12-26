@@ -1,3 +1,15 @@
+## 2026-12-27 — v0.4 product direction approved; redesign branch and specification created
+
+- User clarified that the current app's main failure is product UX, not merely a few defects: the simulated coordinate pad is not acceptable; calibration must happen directly over the real foreground app.
+- Confirmed Hybrid Builder: rotation overview, step workspace and detailed action editor.
+- Confirmed numbered markers with free placement or step assignment, marker reassignment, drag and exact numeric coordinate editing, all markers visible/manageable, continuous draft save, Undo/Redo, Done/Cancel.
+- Confirmed steps support multiple actions with sequential, parallel or mixed groups; action types include TAP, HOLD, SWIPE/DRAG, joystick path and DELAY.
+- Confirmed fixed/infinite loops with inter-loop delay and compact loop progress.
+- Confirmed Compact Glass floating control, Elegant Liquid Glass art direction, restrained pastel accents, spacious depth, consistent motion and curated appearance settings.
+- Created branch redesign/v0.4-elegant-builder from main commit 56fbfb164bcfe402069ceb4ae72a19ab7a34b7c1.
+- Added docs/PRODUCT_UX_SPEC_v0.4.md as the approved product and acceptance contract.
+- No application source code changed in this documentation-only step. Implementation, tests, CI and device acceptance remain NOT STARTED / NOT VERIFIED for v0.4.
+
 ## 2026-12-24 — P2–P7 implementation, unit tests, CI Build #45/#46 verified; docs reconciled
 
 - Implemented **P2 (Gesture Test Harness)**:
