@@ -73,3 +73,16 @@
 - [ ] Final user acceptance & explicit approval before any public GitHub Release
 
 Game testing, if ever considered, remains subject to third-party game terms and account risk.
+
+
+## v0.4 — Elegant Rotation Builder redesign (USER-APPROVED SCOPE; implementation pending)
+
+- [ ] V0.4-A: v2 domain model, loop settings, sequential/parallel action groups, lossless v1 migration and unit tests
+- [ ] V0.4-B: Hybrid Rotation/Step/Action Builder with exact editing, reorder, duplicate, delete, Undo/Redo and draft/commit
+- [ ] V0.4-C: Real-screen calibration overlay, numbered markers, free/step placement, reassignment, drag and exact X/Y editing
+- [ ] V0.4-D: Coordinated multi-stroke gesture compiler, joystick path, fixed/infinite loops and inter-loop delay
+- [ ] V0.4-E: Elegant Liquid Glass design system, restrained palette, consistent motion, adaptive layouts, compact overlay and curated personalization
+- [ ] V0.4-F: Unit/CI regression and physical vivo X200s acceptance
+
+Authoritative product contract: [PRODUCT_UX_SPEC_v0.4.md](PRODUCT_UX_SPEC_v0.4.md). Existing v1 rotations must migrate losslessly. Do not reintroduce window-level blur-behind. The full-screen calibration overlay may capture touches only while the user explicitly enters Calibration; no screen-content inspection is permitted.
+
