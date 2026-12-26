@@ -288,7 +288,7 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                                 Tool(s.label, selected = s.id == activeStep?.id) { chooseStep(s); expanded = false }
                             }
                         }
-                        Tool("Tên") { placing = true; expanded = true }
+                        Tool(if (expanded) "Gọn" else "Tên") { if (expanded) expanded = false else { placing = true; expanded = true } }
                     }
                     Tools {
                         Tool("Đặt TAP", selected = placing && placementKind == Kind.TAP) {
@@ -365,6 +365,32 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                                             )
                                         }
                                     }
+                                    Text("Chuyển action tới", color = AppPalette.Info)
+                                    Tools {
+                                        Tool("Tự do", marker.group != null) {
+                                            draft.update(r.without(a.id).place(a, null))
+                                            chooseStep(null)
+                                            freePlacement = true
+                                            placing = false
+                                            selected = a.id to marker.vertex
+                                        }
+                                        r.steps.forEach { step ->
+                                            step.groups.forEachIndexed { i, g ->
+                                                val fits = g.mode == ExecutionMode.SEQUENTIAL ||
+                                                    (a.repeatCount == 1 && a.delayAfterMs == 0L && a !is RotationAction.Delay)
+                                                Tool("${step.label} · ${i+1}", g.id != marker.group?.id && fits) {
+                                                    val next = r.without(a.id).place(a, g.id)
+                                                    draft.update(next)
+                                                    if (draft.value == next) {
+                                                        chooseStep(step)
+                                                        chooseGroup(g)
+                                                        placing = false
+                                                        selected = a.id to marker.vertex
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                     ActionFields(
                                         a,
                                         marker.group?.mode == ExecutionMode.PARALLEL,
@@ -374,6 +400,11 @@ private fun Layer(draft: Draft, exit: () -> Unit) {
                                     }
                                 }
                             } else {
+                            if (r.steps.isEmpty()) Field("Tên chuỗi", r.name) { raw ->
+                                (raw.isNotBlank() && raw.length <= Rotation.MAX_NAME_LENGTH).also { ok ->
+                                    if (ok) draft.update(r.copy(name = raw))
+                                }
+                            }
                             key(activeStep?.id) {
                                 Field("Tên bước / nhân vật", activeStep?.label ?: pendingName) { raw ->
                                     (raw.isNotBlank() && raw.length <= RotationStep.MAX_LABEL_LENGTH).also { ok ->

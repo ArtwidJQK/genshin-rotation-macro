@@ -72,6 +72,38 @@ fun AmbientBackground(
             val lower = Offset(w * (.24f + .10f * sin(t + 2f)), h * .80f)
             drawCircle(Brush.radialGradient(listOf(Color(0xFF2A9CB6).copy(if (dark) .20f else .12f), Color.Transparent),
                 center = lower, radius = w * .72f), w * .72f, lower)
+            // Atmospheric horizon: three translucent, offset mountain silhouettes and sea-light layers.
+            // Their minute differential movement creates depth without a 3D renderer or screen blur.
+            repeat(3) { layer ->
+                val peak = Path()
+                val horizon = h * (.62f + layer * .035f)
+                peak.moveTo(0f, h)
+                for (i in 0..48) {
+                    val u = i / 48f
+                    val ridge = sin(u * (6.5f + layer * 1.7f) + layer * 2f + .08f * sin(t)) *
+                        (.033f + layer * .015f) + sin(u * 15f + layer) * .012f
+                    peak.lineTo(u * w, horizon + ridge * h)
+                }
+                peak.lineTo(w, h)
+                peak.close()
+                val near = if (dark) Color(0xFF071C32) else Color(0xFF4786A8)
+                drawPath(peak, Brush.verticalGradient(
+                    listOf(near.copy(.07f + layer * .045f), Color.Transparent),
+                    startY = horizon - h * .10f, endY = h
+                ))
+            }
+            val tideY = h * .76f
+            drawLine(accent.copy(.10f), Offset(0f, tideY), Offset(w, tideY), strokeWidth = 1.dp.toPx())
+            // Soft virtual drizzle/ripples. Less visible in light mode, never layered over game content.
+            repeat(15) { i ->
+                val u = ((i * 29) % 97) / 97f
+                val v = if (animated) (((i * 13) % 89) / 89f + t / (2 * Math.PI).toFloat()) % 1f
+                    else ((i * 13) % 89) / 89f
+                val at = Offset(w * u, h * v)
+                val fade = sin(v * Math.PI.toFloat()).coerceIn(0f, 1f)
+                drawLine(accent.copy(fade * if (dark) .065f else .045f), at,
+                    at + Offset(-4.dp.toPx(), 14.dp.toPx()), strokeWidth = .8.dp.toPx())
+            }
             // Thin, offset caustic curves suggest light refracted across water, without expensive blur.
             repeat(5) { i ->
                 val path = Path()
